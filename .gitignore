@@ -98,3 +98,4 @@ multitask_ergebnisse/**/*.pth
 
 # Lokale Arbeitsregeln für Claude
 CLAUDE.md
+multitask_ergebnisse/
