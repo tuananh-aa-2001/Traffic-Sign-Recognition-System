@@ -1,3 +1,4 @@
+from pptx.oxml.ns import qn
 import copy
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
@@ -140,19 +141,18 @@ quelle(s, "Quellen: [2] Mapillary, Fotos CC BY-SA 4.0 · [6] A. Sielemann et al.
 # 2) Ergebnis Modell A
 s = neue_folie("Ergebnis Modell A auf echten Testfotos",
     "Das ist Modell A nach 15 Epochen, gemessen nur auf den echten Testfotos. Das Hauptschild erkennt es fast immer, "
-    "ob ein Zusatzschild da ist ebenfalls. Bei 87 Prozent der Bilder stimmen alle Zusatzzeichen exakt, und bei "
-    "95 Prozent der Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert, leitet es die richtige Zielgruppe ab. "
-    "Der Hauptschild-Wert stammt noch von 490 Testbildern; der Lauf mit allen 620 folgt.")
+    "ob ein Zusatzschild da ist ebenfalls. Bei 86 Prozent der Bilder stimmen alle Zusatzzeichen exakt, und bei "
+    "94 Prozent der Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert, leitet es die richtige Zielgruppe ab. "
+    "Alle Werte stammen aus dem neuen Lauf mit 620 Hauptschild-Labels.")
 w = (B - 3 * 228600) // 4
-for i, (wert, label) in enumerate([("98,8 %", "Hauptschild (490 Bilder*)"),
-                                   ("99,5 %", "Zusatzschild vorhanden"),
-                                   ("87,3 %", "alle Zusatzzeichen exakt"),
-                                   ("94,6 %", "Zielgruppe korrekt¹")]):
+for i, (wert, label) in enumerate([("98,1 %", "Hauptschild (620 Bilder)"),
+                                   ("99,7 %", "Zusatzschild vorhanden"),
+                                   ("86,5 %", "alle Zusatzzeichen exakt"),
+                                   ("94,1 %", "Zielgruppe korrekt¹")]):
     zahl(s, L + i * (w + 228600), 1450000, w, wert, label)
 karte(s, L, 3200000, B, 2000000, "Einordnung",
-      ["Micro-F1 Zusatzzeichen 0,92, Makro-F1 nur 0,56 (Grund: Folie 7)",
+      ["Micro-F1 Zusatzzeichen 0,91, Makro-F1 nur 0,56 (Grund: Folie 7)",
        "Gegenmaßnahme „keins“ auf 300 begrenzt: +0,6 bis +1,4 Punkte, im Rauschen → nicht übernommen",
-       "* neuer Lauf mit 620 Hauptschild-Labels steht noch aus",
        "¹ nur Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert"])
 quelle(s, "Quelle: [3] K. He et al., IEEE CVPR 2016 (ResNet-18)")
 
@@ -196,16 +196,17 @@ karte(s, L + 7200000, 1400000, B - 7200000, 4500000, "3 Seeds (25 / 50 / 150)",
 
 # 4) Klassenanalyse
 s = neue_folie("Warum Makro-F1 nur 0,56 ist",
-    "Micro-F1 ist mit 0,92 gut, Makro-F1 mit 0,56 schwach. Die Aufschlüsselung je Klasse zeigt den Grund: Vier "
+    "Micro-F1 ist mit 0,91 gut, Makro-F1 mit 0,56 schwach. Die Aufschlüsselung je Klasse zeigt den Grund: Vier "
     "Klassen haben kein einziges echtes Trainingsbild, zwei weitere nur fünf bis sieben. Die kann das Netz nicht "
     "lernen, weil Synset keine Zusatzzeichen-Labels liefert. Ohne die vier Klassen ohne Trainingsbilder liegt Makro-F1 "
-    "bei etwa 0,70. Die Pfeile sind trotz 20 bis 60 Bildern mittelmäßig, hier vermute ich Verwechslungen der Richtung.")
+    "bei 0,68. Die Pfeile sind trotz 20 bis 60 Bildern mittelmäßig, hier vermute ich Verwechslungen der Richtung.")
 werte = [("Abschleppen", 0, 0.0), ("Bei Nässe", 0, 0.0), ("Zeitangabe", 0, 0.0), ("Text (Anlieger frei)", 0, 0.0),
-         ("Straßenbahn", 5, 0.0), ("Umweltzone frei", 7, 0.0), ("andere", 30, 0.2), ("Pfeil links", 33, 0.44),
-         ("Entfernung", 36, 0.59), ("Pfeile beidseitig", 20, 0.61), ("Pfeil rechts", 60, 0.64), ("Bus", 132, 0.78),
-         ("Bus frei", 109, 0.87), ("Schwerbehinderte", 128, 0.95), ("LKW", 151, 0.96), ("Rad frei", 190, 0.98),
+         ("Straßenbahn", 5, 0.0), ("Umweltzone frei", 7, 0.0), ("andere", 30, 0.2), ("Pfeil links", 33, 0.4),
+         ("Entfernung", 36, 0.59), ("Pfeile beidseitig", 20, 0.8), ("Pfeil rechts", 60, 0.47), ("Bus", 132, 0.79),
+         ("Bus frei", 109, 0.74), ("Schwerbehinderte", 128, 0.97), ("LKW", 151, 0.96), ("Rad frei", 190, 0.97),
          ("PKW", 136, 0.99), ("LKW, Bus, Anhänger", 317, 1.0)]
 cd = CategoryChartData()
+werte.sort(key=lambda w: (w[2], w[1]))
 cd.categories = [f"{n} ({t})" for n, t, _ in werte]
 cd.add_series("F1 auf echten Testfotos", [f for *_, f in werte])
 gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Emu(L), Emu(1350000), Emu(7000000), Emu(4650000), cd)
@@ -223,7 +224,7 @@ for i, (_, t, _) in enumerate(werte):
     pt.format.fill.fore_color.theme_color = MSO_THEME_COLOR.ACCENT_2 if t < 10 else MSO_THEME_COLOR.ACCENT_1
 karte(s, L + 7200000, 1350000, B - 7200000, 4650000, "Befund",
       ["In Klammern: echte Trainingsbilder", "0–7 Bilder: Balken fehlen, nicht lernbar",
-       "Micro-F1 0,92 · Makro-F1 0,56", "ohne Klassen ohne Trainingsbilder: ≈ 0,70",
+       "Micro-F1 0,91 · Makro-F1 0,56", "ohne Klassen ohne Trainingsbilder: 0,68",
        "neue Kennzahl: Makro-F1 über trainierbare Klassen"], 13)
 
 # 5) Risiken
@@ -255,8 +256,8 @@ s = neue_folie("Nächste Schritte bis zum Abschluss",
     "bauen, der für ein Foto die vollständige Regel ausgibt.")
 w = (B - 2 * 228600) // 3
 for i, (kopf, text) in enumerate([
-        ("Modell", ["A neu mit 620 Hauptschild-Labels", "Verwechslungsmatrix Pfeile", "Architektur B (U-Net) vs. A"]),
-        ("Auswertung", ["Makro-F1 über trainierbare Klassen", "Lernkurve mit Fehlerbalken", "E1: synthetisch vs. echt"]),
+        ("Modell", ["Verwechslungsmatrix Pfeile", "Architektur B (U-Net) vs. A"]),
+        ("Auswertung", ["Lernkurve mit Fehlerbalken", "E1: synthetisch vs. echt"]),
         ("Demonstrator", ["Foto rein, Regel und Zielgruppe raus", "Abschluss 19./26.01.2027"])]):
     karte(s, L + i * (w + 228600), 1450000, w, 2400000, kopf, text)
 
@@ -282,5 +283,13 @@ for folie in p.slides:
             for r in para.runs:
                 for n in range(2, 7):
                     r.text = r.text.replace(f"[{n}]", f"[{n - 1}]")
+# Foliennummern: kopierte Platzhalter tragen feste Zahlen -> fortlaufend setzen
+for nr, folie in enumerate(p.slides, 1):
+    for sh in folie.shapes:
+        if sh.name.startswith("Foliennummernplatzhalter") and sh.has_text_frame:
+            # Text steckt in Runs oder Feldern (a:fld) -> alle a:t direkt setzen
+            texte = sh._element.findall(".//" + qn("a:t"))
+            for i, t in enumerate(texte):
+                t.text = str(nr) if i == 0 else ""
 p.save(OUT)
 print("ok", len(p.slides))
