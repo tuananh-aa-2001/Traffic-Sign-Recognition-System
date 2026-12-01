@@ -89,6 +89,29 @@ def quelle(s, text):
     kopie(s, "Quellen Folie", 825500, 6070600, 10350500, 369332, text)
 
 
+def text(s, x, y, w, h, zeilen, groesse=18):
+    return kopie(s, "Text Synset", x, y, w, h, zeilen, groesse)
+
+
+def bild(s, pfad, x, y, w):
+    return s.shapes.add_picture(pfad, Emu(x), Emu(y), width=Emu(w))
+
+
+def tabelle(s, zeilen, x, y, w, h, breiten, groesse=16):
+    tb = s.shapes.add_table(len(zeilen), len(zeilen[0]), Emu(x), Emu(y), Emu(w), Emu(h)).table
+    for c, b in enumerate(breiten):
+        tb.columns[c].width = Emu(b)
+    for r, z in enumerate(zeilen):
+        for c, t in enumerate(z):
+            cell = tb.cell(r, c)
+            cell.text = t
+            for para in cell.text_frame.paragraphs:
+                for run in para.runs:
+                    run.font.size = Pt(groesse)
+                    run.font.bold = r == 0
+    return tb
+
+
 def stil(chart):
     chart.font.size = Pt(12)
     chart.has_legend = True
@@ -120,41 +143,39 @@ def fehlerbalken(ser, werte):
 L, B = 825500, 10541000   # linker Rand, Inhaltsbreite
 
 # 1) Daten aufbereitet
-s = neue_folie("Stand der Daten",
+BILDER = "praesentationen/bilder"     # scripts/auswertung/folienbilder.py
+s = neue_folie("Echte Testfotos aus fremden Regionen",
     "Seit der Einstiegspräsentation sind die echten Daten fertig. 651 Testbilder aus Aachen, der Eifel und Köln, "
     "die nie im Training vorkommen. Gut 4000 Trainingsausschnitte aus dem übrigen Deutschland, davon mehr als die "
     "Hälfte ohne Zusatzzeichen. Bei 558 Ausschnitten kannte Mapillary das Hauptschild nicht; die habe ich "
-    "nachgelabelt, jetzt haben 620 der 651 Testbilder ein Hauptschild-Label statt 490.")
-w = (B - 3 * 228600) // 4
-for i, (wert, label) in enumerate([("651", "echte Testbilder (Aachen, Eifel, Köln)"),
-                                   ("4.009", "echte Trainingsausschnitte"),
-                                   ("2.199", "davon ohne Zusatzzeichen"),
-                                   ("558", "Hauptschilder nachgelabelt")]):
-    zahl(s, L + i * (w + 228600), 1450000, w, wert, label)
-karte(s, L, 3200000, B, 2000000, "Was sich geändert hat",
-      ["Test nach Ort getrennt: kein Foto aus Test-Regionen im Training",
-       "Hauptschild-Label im Test: 620 statt 490 von 651 Bildern",
-       "26 Zusatzzeichen-Klassen, Zielgruppe per StVO-Tabelle",
-       "Synset liefert nur Hauptschild-Labels; Zusatzzeichen lernt das Netz nur aus echten Fotos"])
-quelle(s, "Quellen: [2] Mapillary, Fotos CC BY-SA 4.0 · [6] A. Sielemann et al., IEEE ITSC 2024")
+    "nachgelabelt, jetzt haben 620 der 651 Testbilder ein Hauptschild-Label statt 490. Für das Hauptschild reichen "
+    "synthetische Bilder weitgehend: In E1 erkennt ein Netz, das nur Synset gesehen hat, 92,4 Prozent der echten "
+    "GTSRB-Testbilder, mit echten GTSRB-Bildern trainiert sind es 99,4 Prozent. Unten ein paar echte Ausschnitte "
+    "aus dem Testsatz.")
+text(s, L, 1400000, B, 1500000,
+     ["651 Testbilder aus Aachen, der Eifel und Köln, 4.009 Trainingsausschnitte aus dem übrigen Deutschland.",
+      "Mehr als die Hälfte der Trainingsausschnitte hat kein Zusatzzeichen.",
+      "558 Hauptschilder, die Mapillary nicht kannte, habe ich von Hand nachgelabelt.",
+      "E1: Nur mit Synset trainiert, erkennt das Netz 92,4 % der echten GTSRB-Testbilder, mit GTSRB 99,4 %."])
+bild(s, f"{BILDER}/ausschnitte.png", L, 3250000, B)
+quelle(s, "Unten: echte Test-Ausschnitte mit ihrem Zusatzzeichen. "
+          "Quellen: [2] Mapillary, Fotos CC BY-SA 4.0 · [1] J. Stallkamp et al., 2012 (GTSRB) · "
+          "[6] A. Sielemann et al., IEEE ITSC 2024")
 
 # 2) Ergebnis Modell A
 s = neue_folie("Ergebnis Modell A auf echten Testfotos",
-    "Das ist Modell A, bestes Modell aus Epoche 9 von 15, gemessen nur auf den echten Testfotos. Das Hauptschild erkennt es fast immer, "
-    "ob ein Zusatzschild da ist ebenfalls. Bei 86 Prozent der Bilder stimmen alle Zusatzzeichen exakt, und bei "
-    "94 Prozent der Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert, leitet es die richtige Zielgruppe ab. "
-    "Alle Werte stammen aus dem Lauf mit 620 Hauptschild-Labels und fünfmal so oft gezogenen Pfeilbildern.")
-w = (B - 3 * 228600) // 4
-for i, (wert, label) in enumerate([("98,7 %", "Hauptschild (620 Bilder)"),
-                                   ("99,2 %", "Zusatzschild vorhanden"),
-                                   ("86,5 %", "alle Zusatzzeichen exakt"),
-                                   ("93,6 %", "Zielgruppe korrekt¹")]):
-    zahl(s, L + i * (w + 228600), 1450000, w, wert, label)
-karte(s, L, 3200000, B, 2000000, "Einordnung",
-      ["Micro-F1 Zusatzzeichen 0,91, Makro-F1 nur 0,54 (Grund: Folie 7)",
-       "Gegenmaßnahme „keins“ auf 300 begrenzt: +0,6 bis +1,4 Punkte, im Rauschen → nicht übernommen",
-       "¹ nur Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert"])
-quelle(s, "Quelle: [3] K. He et al., IEEE CVPR 2016 (ResNet-18)")
+    "Das ist Modell A, bestes Modell aus Epoche 9 von 15, gemessen nur auf den echten Testfotos. Das Hauptschild "
+    "erkennt es fast immer, ob ein Zusatzschild da ist ebenfalls. Bei 86 Prozent der Bilder stimmen alle "
+    "Zusatzzeichen exakt, und bei 94 Prozent der Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert, "
+    "leitet es die richtige Zielgruppe ab. Unten zwei echte Testfotos: links erkennt es den Pfeil, rechts "
+    "übersieht es ihn, obwohl Hauptschild und Zusatzschild klar zu sehen sind.")
+tabelle(s, [("Hauptschild (620 Bilder)", "Zusatzschild vorhanden", "Alle Zusatzzeichen exakt", "Zielgruppe richtig"),
+            ("98,7 %", "99,2 %", "86,5 %", "93,6 %")], L, 1400000, B, 800000, [B // 4] * 4, 18)
+bw = (B - 300000) // 2
+bild(s, f"{BILDER}/beispiel_richtig.png", L, 2450000, bw)
+bild(s, f"{BILDER}/beispiel_falsch.png", L + bw + 300000, 2450000, bw)
+quelle(s, "Zielgruppe gezählt bei Schildern, deren Zusatzzeichen sie ändert. "
+          "Quellen: [2] Mapillary · [3] K. He et al., IEEE CVPR 2016")
 
 # 3) Lernkurve
 s = neue_folie("Antwort: ab etwa 50 echten Bildern",
@@ -167,9 +188,11 @@ s = neue_folie("Antwort: ab etwa 50 echten Bildern",
     "der Effekt: Modell A mit allen Bildern und A mit höchstens 300 Bildern ohne Zusatz liegen gleichauf.")
 cd = CategoryChartData()
 cd.categories = ["25", "50", "100", "150", "alle"]
-cd.add_series("Zielgruppe korrekt¹", (0.893, 0.937, 0.945, 0.951, 0.923))
+cd.add_series("Zielgruppe richtig", (0.893, 0.937, 0.945, 0.951, 0.923))
 cd.add_series("Zusatzzeichen exakt", (0.814, 0.859, 0.871, 0.871, 0.836))
-gf = s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, Emu(L), Emu(1400000), Emu(7000000), Emu(4500000), cd)
+text(s, L, 1350000, B, 500000, "Ohne echte Bilder erkennt das Netz kein Zusatzzeichen. "
+     "Ab 50 Bildern je Zusatzzeichen kommt kaum noch etwas dazu.")
+gf = s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, Emu(L), Emu(1900000), Emu(B), Emu(4100000), cd)
 ch = gf.chart
 stil(ch)
 ch.value_axis.maximum_scale, ch.value_axis.minimum_scale = 1.0, 0.75
@@ -190,9 +213,8 @@ for i, ser in enumerate(ch.plots[0].series):
     ser.data_labels.show_value = True
     fehlerbalken(ser, STD[i])
 pl = ch.plots[0]
-karte(s, L + 7200000, 1400000, B - 7200000, 4500000, "3 Seeds (25 / 50 / 150)",
-      ["Fehlerbalken: ± 1 Std über 3 Seeds", "Streuung Zielgruppe:", "25: ± 2,5 Punkte", "50: ± 0,5 Punkte", "150: ± 0,7 Punkte",
-       "0, 100, alle: ein Lauf", "0 echte Bilder: 0 % (Synset allein reicht nicht)", "Achse beginnt bei 75 %", "¹ Zielgruppe nur bei Schildern, deren Zusatz sie ändert"], 13)
+quelle(s, "Fehlerbalken: Standardabweichung über drei Seeds (25, 50, 150 Bilder), übrige Stufen ein Lauf. "
+          "Zielgruppe gezählt bei Schildern, deren Zusatzzeichen sie ändert. Achse beginnt bei 75 %.")
 
 # 4) Klassenanalyse
 s = neue_folie("Warum Makro-F1 nur 0,54 ist",
@@ -211,7 +233,7 @@ cd = CategoryChartData()
 werte.sort(key=lambda w: (w[2], w[1]))
 cd.categories = [f"{n} ({t})" for n, t, _ in werte]
 cd.add_series("F1 auf echten Testfotos", [f for *_, f in werte])
-gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Emu(L), Emu(1350000), Emu(7000000), Emu(4650000), cd)
+gf = s.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Emu(L), Emu(1350000), Emu(6600000), Emu(4650000), cd)
 ch = gf.chart
 ch.font.size = Pt(10)
 ch.has_legend = False
@@ -223,46 +245,42 @@ ch.plots[0].gap_width = 40
 for i, (_, t, _) in enumerate(werte):
     pt = ser.points[i]
     pt.format.fill.solid()
-    pt.format.fill.fore_color.theme_color = MSO_THEME_COLOR.ACCENT_2 if t < 10 else MSO_THEME_COLOR.ACCENT_1
-karte(s, L + 7200000, 1350000, B - 7200000, 4650000, "Befund",
-      ["In Klammern: echte Trainingsbilder", "0–7 Bilder: Balken fehlen, nicht lernbar",
-       "Micro-F1 0,91 · Makro-F1 0,54", "ohne Klassen ohne Trainingsbilder: 0,66",
-       "Pfeile: Oversampling ×5 → 15 statt 9 von 25 erkannt"], 13)
+    pt.format.fill.fore_color.theme_color = MSO_THEME_COLOR.TEXT_1 if "Pfeil" in werte[i][0] else MSO_THEME_COLOR.ACCENT_1
+text(s, L + 6900000, 1450000, B - 6900000, 4400000,
+     ["Vier Klassen haben kein einziges echtes Trainingsbild. Die kann das Netz nicht lernen.",
+      "Ohne sie liegt Makro-F1 bei 0,66.",
+      "Die Pfeile wurden oft übersehen, aber kaum verwechselt. Seit Pfeilbilder fünfmal so oft im Training "
+      "vorkommen, erkennt das Modell 15 statt 9 der 25 Pfeile im Test."], 17)
+quelle(s, "F1 je Zusatzzeichen auf den echten Testfotos. In Klammern: echte Trainingsbilder der Klasse. Pfeile dunkel hervorgehoben.")
 
 # 5) Risiken
-s = neue_folie("Risiken und Gegenmaßnahmen",
-    "Vier Risiken aus dem Projektplan und was daraus geworden ist. Die Metriken sind mit Tests abgesichert. Das "
-    "fehlende Hauptschild-Label habe ich durch Nachlabeln behoben. Die Begrenzung der Klasse ohne Zusatzzeichen "
-    "brachte nichts Messbares. Die Lernkurve beruht jetzt auf drei Seeds statt einem. Übersehene Pfeile habe ich mit Oversampling verringert.")
-zeilen = [("Risiko", "Gegenmaßnahme", "Stand"),
-          ("Fehler in einer Metrik", "Kennzahlen ausgelagert, 16 Unit-Tests", "erledigt"),
-          ("Hauptschild fehlt (Mapillary „unbekannt“)", "558 Ausschnitte nachgelabelt", "erledigt, 620/651"),
-          ("„keins“ dominiert (2.199 von 4.009)", "höchstens 300 „keins“ verglichen", "geprüft, kein Gewinn"),
-          ("Lernkurve aus nur einem Lauf", "Stufen 25/50/150 mit 3 Seeds", "erledigt, ± < 1 Punkt ab 50"),
-          ("Seltene Klassen ohne echte Bilder", "Kennzahl über trainierbare Klassen", "umgesetzt, 0,66"),
-          ("Pfeile übersehen (12 von 25)", "Schwelle je Klasse; Pfeil-Oversampling ×5", "Schwelle kein Gewinn; 15 statt 9 von 25")]
-tb = s.shapes.add_table(len(zeilen), 3, Emu(L), Emu(1450000), Emu(B), Emu(3600000)).table
-tb.columns[0].width, tb.columns[1].width, tb.columns[2].width = Emu(4000000), Emu(4000000), Emu(B - 8000000)
-for r, z in enumerate(zeilen):
-    for c, t in enumerate(z):
-        cell = tb.cell(r, c)
-        cell.text = t
-        for para in cell.text_frame.paragraphs:
-            for run in para.runs:
-                run.font.size = Pt(14)
-                run.font.bold = r == 0
+s = neue_folie("Risiken und was daraus geworden ist",
+    "Vier Risiken und was ich dagegen getan habe. Das fehlende Hauptschild-Label habe ich durch Nachlabeln behoben. "
+    "Die Begrenzung der Bilder ohne Zusatzzeichen brachte nichts Messbares. Die Lernkurve beruht jetzt auf drei "
+    "Seeds. Bei den Pfeilen half eine eigene Schwelle nicht, häufiger gezogene Pfeilbilder dagegen schon. Die "
+    "Metriken selbst sind mit 16 Unit-Tests abgesichert.")
+tabelle(s, [("Risiko", "Was ich getan habe", "Ergebnis"),
+            ("Hauptschild fehlt bei Mapillary", "558 Ausschnitte nachgelabelt", "620 statt 490 Testbilder mit Label"),
+            ("Zu viele Bilder ohne Zusatzzeichen", "Höchstens 300 davon im Training", "Kein messbarer Gewinn"),
+            ("Lernkurve aus nur einem Lauf", "25, 50 und 150 Bilder mit drei Seeds", "Ab 50 Bildern unter einem Punkt Streuung"),
+            ("Pfeile werden übersehen", "Eigene Schwelle je Klasse, dann Pfeilbilder häufiger gezogen",
+             "Schwelle half nicht, so werden 15 statt 9 von 25 erkannt")],
+        L, 1450000, B, 3400000, [3300000, 3800000, B - 7100000], 16)
 
 # 6) Nächste Schritte
-s = neue_folie("Nächste Schritte bis zum Abschluss",
-    "Bis zum Abschluss im Januar: den Pfeil-Gewinn mit weiteren Seeds absichern, Architektur B mit U-Net "
-    "als Vergleich einordnen, B liegt beim exakten Zusatz bei 46 statt 86 Prozent, und die Lernkurve sowie E1 fertig "
-    "auswerten. Der Demonstrator steht bereits und gibt für ein Foto Regel, Zielgruppe und Grad-CAM aus.")
-w = (B - 2 * 228600) // 3
-for i, (kopf, text) in enumerate([
-        ("Modell", ["Pfeil-Oversampling mit weiteren Seeds absichern", "Architektur B (U-Net) vs. A: 46 % vs. 86,5 % exakt"]),
-        ("Auswertung", ["Lernkurve mit Fehlerbalken", "E1: synthetisch vs. echt"]),
-        ("Demonstrator", ["fertig: Foto rein, Regel, Zielgruppe und Grad-CAM raus", "Abschluss 19./26.01.2027"])]):
-    karte(s, L + i * (w + 228600), 1450000, w, 2400000, kopf, text)
+s = neue_folie("Bis zum Abschluss",
+    "Bis Weihnachten rechne ich die Lernkurve mit dem Pfeil-Oversampling neu und sichere das Pfeil-Ergebnis mit "
+    "weiteren Seeds ab. Anfang Januar ordne ich Architektur B als Vergleich ein, sie liegt beim exakten Zusatz bei "
+    "46 statt 86 Prozent. Mitte Januar folgen Bericht und Vorführung des Demonstrators, der für ein "
+    "Foto Regel, Zielgruppe und Grad-CAM ausgibt.")
+for k, (wann, was) in enumerate([
+        ("bis Weihnachten", "Lernkurve mit Pfeil-Oversampling neu rechnen, Pfeil-Ergebnis mit weiteren Seeds absichern"),
+        ("Anfang Januar", "Architektur B (U-Net, zweistufig) als Vergleich zu A einordnen"),
+        ("Mitte Januar", "Bericht schreiben, Demonstrator für die Vorführung vorbereiten"),
+        ("19./26.01.2027", "Abschluss")]):
+    y = 1550000 + k * 1000000
+    kopie(s, "Kopf Synset", L, y, 2600000, 500000, wann, 20)
+    text(s, L + 2800000, y, B - 2800000, 800000, was, 20)
 
 # Reihenfolge: Titel, Frage, Ansatz, 6 neue Folien, Quellen, Dank; Folien 2 (Problem) und 4 (Daten) raus
 lst = p.slides._sldIdLst
@@ -274,18 +292,23 @@ for e in [alt[0], alt[2], alt[4]] + neu + [alt[5], alt[6]]:
     lst.append(e)
 for e in (alt[1], alt[3]):
     p.part.drop_rel(e.rId)
-# Quellen: [1] GTSRB wird nur auf der weggelassenen Problemfolie zitiert -> streichen, Rest nach IEEE neu nummerieren
+# Quellen nach IEEE in Reihenfolge der ersten Nennung: GTSRB (alt [1]) wird erst auf der Datenfolie (E1) zitiert,
+# also hinter Selvaraju (alt [5]) einsortieren: alt 1->5, 2->1, 3->2, 4->3, 5->4, 6->6
 quellen = [sh for sh in p.slides[9].shapes if sh.has_text_frame and sh.text_frame.text.startswith("[1]")][0]
-erste = quellen.text_frame.paragraphs[0]
-erste._p.getparent().remove(erste._p)
+absaetze = quellen.text_frame.paragraphs
+gtsrb = absaetze[0]._p
+sechs = next(a._p for a in absaetze if a.text.startswith("[6]"))
+sechs.addprevious(gtsrb)
+NEU = {1: 5, 2: 1, 3: 2, 4: 3, 5: 4, 6: 6}
 for folie in p.slides:
     for sh in folie.shapes:
         if not sh.has_text_frame:
             continue
         for para in sh.text_frame.paragraphs:
             for r in para.runs:
-                for n in range(2, 7):
-                    r.text = r.text.replace(f"[{n}]", f"[{n - 1}]")
+                for alt in NEU:
+                    r.text = r.text.replace(f"[{alt}]", f"[#{NEU[alt]}]")   # Zwischenmarke gegen Doppelersetzung
+                r.text = r.text.replace("[#", "[")
 # Foliennummern: kopierte Platzhalter tragen feste Zahlen -> fortlaufend setzen
 for nr, folie in enumerate(p.slides, 1):
     for sh in folie.shapes:
