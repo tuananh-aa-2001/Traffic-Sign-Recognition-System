@@ -199,7 +199,9 @@ s = neue_folie("Warum Makro-F1 nur 0,56 ist",
     "Micro-F1 ist mit 0,91 gut, Makro-F1 mit 0,56 schwach. Die Aufschlüsselung je Klasse zeigt den Grund: Vier "
     "Klassen haben kein einziges echtes Trainingsbild, zwei weitere nur fünf bis sieben. Die kann das Netz nicht "
     "lernen, weil Synset keine Zusatzzeichen-Labels liefert. Ohne die vier Klassen ohne Trainingsbilder liegt Makro-F1 "
-    "bei 0,68. Die Pfeile sind trotz 20 bis 60 Bildern mittelmäßig, hier vermute ich Verwechslungen der Richtung.")
+    "bei 0,68. Die Pfeile sind trotz 20 bis 60 Bildern mittelmäßig. Die Verwechslungsmatrix zeigt: Sie werden nicht "
+    "verwechselt, sondern übersehen, 12 von 25 Pfeilen im Test, links und rechts nur einmal vertauscht. Eine eigene "
+    "Schwelle je Klasse hilft nicht, deshalb trainiere ich mit häufiger gezogenen Pfeilbildern neu.")
 werte = [("Abschleppen", 0, 0.0), ("Bei Nässe", 0, 0.0), ("Zeitangabe", 0, 0.0), ("Text (Anlieger frei)", 0, 0.0),
          ("Straßenbahn", 5, 0.0), ("Umweltzone frei", 7, 0.0), ("andere", 30, 0.2), ("Pfeil links", 33, 0.4),
          ("Entfernung", 36, 0.59), ("Pfeile beidseitig", 20, 0.8), ("Pfeil rechts", 60, 0.47), ("Bus", 132, 0.79),
@@ -225,19 +227,20 @@ for i, (_, t, _) in enumerate(werte):
 karte(s, L + 7200000, 1350000, B - 7200000, 4650000, "Befund",
       ["In Klammern: echte Trainingsbilder", "0–7 Bilder: Balken fehlen, nicht lernbar",
        "Micro-F1 0,91 · Makro-F1 0,56", "ohne Klassen ohne Trainingsbilder: 0,68",
-       "neue Kennzahl: Makro-F1 über trainierbare Klassen"], 13)
+       "Pfeile: 12 von 25 übersehen, nur 1× links/rechts vertauscht"], 13)
 
 # 5) Risiken
 s = neue_folie("Risiken und Gegenmaßnahmen",
     "Vier Risiken aus dem Projektplan und was daraus geworden ist. Die Metriken sind mit Tests abgesichert. Das "
     "fehlende Hauptschild-Label habe ich durch Nachlabeln behoben. Die Begrenzung der Klasse ohne Zusatzzeichen "
-    "brachte nichts Messbares. Und die Lernkurve beruht jetzt auf drei Seeds statt einem.")
+    "brachte nichts Messbares. Die Lernkurve beruht jetzt auf drei Seeds statt einem. Übersehene Pfeile gehe ich mit Oversampling an.")
 zeilen = [("Risiko", "Gegenmaßnahme", "Stand"),
           ("Fehler in einer Metrik", "Kennzahlen ausgelagert, 16 Unit-Tests", "erledigt"),
           ("Hauptschild fehlt (Mapillary „unbekannt“)", "558 Ausschnitte nachgelabelt", "erledigt, 620/651"),
           ("„keins“ dominiert (2.199 von 4.009)", "höchstens 300 „keins“ verglichen", "geprüft, kein Gewinn"),
           ("Lernkurve aus nur einem Lauf", "Stufen 25/50/150 mit 3 Seeds", "erledigt, ± < 1 Punkt ab 50"),
-          ("Seltene Klassen ohne echte Bilder", "Kennzahl über trainierbare Klassen", "offen")]
+          ("Seltene Klassen ohne echte Bilder", "Kennzahl über trainierbare Klassen", "umgesetzt, 0,68"),
+          ("Pfeile übersehen (12 von 25)", "Schwelle je Klasse; Pfeil-Oversampling", "kein Gewinn; läuft")]
 tb = s.shapes.add_table(len(zeilen), 3, Emu(L), Emu(1450000), Emu(B), Emu(3600000)).table
 tb.columns[0].width, tb.columns[1].width, tb.columns[2].width = Emu(4000000), Emu(4000000), Emu(B - 8000000)
 for r, z in enumerate(zeilen):
@@ -251,14 +254,14 @@ for r, z in enumerate(zeilen):
 
 # 6) Nächste Schritte
 s = neue_folie("Nächste Schritte bis zum Abschluss",
-    "Bis zum Abschluss im Januar: Modell A mit allen Hauptschild-Labels neu trainieren, die Pfeil-Klassen mit einer "
-    "Verwechslungsmatrix untersuchen, Architektur B mit U-Net als Vergleich auswerten und daraus den Demonstrator "
-    "bauen, der für ein Foto die vollständige Regel ausgibt.")
+    "Bis zum Abschluss im Januar: den Lauf mit häufiger gezogenen Pfeilbildern auswerten, Architektur B mit U-Net "
+    "als Vergleich einordnen, B liegt beim exakten Zusatz bei 46 statt 86 Prozent, und die Lernkurve sowie E1 fertig "
+    "auswerten. Der Demonstrator steht bereits und gibt für ein Foto Regel, Zielgruppe und Grad-CAM aus.")
 w = (B - 2 * 228600) // 3
 for i, (kopf, text) in enumerate([
-        ("Modell", ["Verwechslungsmatrix Pfeile", "Architektur B (U-Net) vs. A"]),
+        ("Modell", ["Pfeil-Oversampling auswerten", "Architektur B (U-Net) vs. A: 46 % vs. 86,5 % exakt"]),
         ("Auswertung", ["Lernkurve mit Fehlerbalken", "E1: synthetisch vs. echt"]),
-        ("Demonstrator", ["Foto rein, Regel und Zielgruppe raus", "Abschluss 19./26.01.2027"])]):
+        ("Demonstrator", ["fertig: Foto rein, Regel, Zielgruppe und Grad-CAM raus", "Abschluss 19./26.01.2027"])]):
     karte(s, L + i * (w + 228600), 1450000, w, 2400000, kopf, text)
 
 # Reihenfolge: Titel, Frage, Ansatz, 6 neue Folien, Quellen, Dank; Folien 2 (Problem) und 4 (Daten) raus
