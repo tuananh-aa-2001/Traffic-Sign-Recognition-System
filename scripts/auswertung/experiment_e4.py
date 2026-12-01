@@ -41,6 +41,8 @@ def lauf(stufe, args):
             cmd += ["--echte-je-klasse", stufe]
         if args.seed is not None:
             cmd += ["--seed", str(args.seed)]
+        if args.pfeil_faktor is not None:
+            cmd += ["--pfeil-faktor", str(args.pfeil_faktor)]
         if args.smoke:
             cmd.append("--smoke")
         print(f"\n=== Stufe {stufe}: {' '.join(cmd)}", flush=True)
@@ -94,6 +96,7 @@ if __name__ == "__main__":
     p.add_argument("--epochen", type=int, default=8, help="je Stufe (A selbst: 15)")
     p.add_argument("--neu", action="store_true", help="vorhandene Stufen neu trainieren")
     p.add_argument("--seed", type=int, default=None, help="Seed je Lauf; für Wiederholungen eigenen --ziel nutzen")
+    p.add_argument("--pfeil-faktor", type=float, default=None, help="an train_multitask.py durchreichen (Pfeil-Oversampling)")
     p.add_argument("--smoke", action="store_true")
     a = p.parse_args()
     if a.smoke:

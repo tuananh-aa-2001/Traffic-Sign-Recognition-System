@@ -140,18 +140,18 @@ quelle(s, "Quellen: [2] Mapillary, Fotos CC BY-SA 4.0 · [6] A. Sielemann et al.
 
 # 2) Ergebnis Modell A
 s = neue_folie("Ergebnis Modell A auf echten Testfotos",
-    "Das ist Modell A nach 15 Epochen, gemessen nur auf den echten Testfotos. Das Hauptschild erkennt es fast immer, "
+    "Das ist Modell A, bestes Modell aus Epoche 9 von 15, gemessen nur auf den echten Testfotos. Das Hauptschild erkennt es fast immer, "
     "ob ein Zusatzschild da ist ebenfalls. Bei 86 Prozent der Bilder stimmen alle Zusatzzeichen exakt, und bei "
     "94 Prozent der Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert, leitet es die richtige Zielgruppe ab. "
-    "Alle Werte stammen aus dem neuen Lauf mit 620 Hauptschild-Labels.")
+    "Alle Werte stammen aus dem Lauf mit 620 Hauptschild-Labels und fünfmal so oft gezogenen Pfeilbildern.")
 w = (B - 3 * 228600) // 4
-for i, (wert, label) in enumerate([("98,1 %", "Hauptschild (620 Bilder)"),
-                                   ("99,7 %", "Zusatzschild vorhanden"),
+for i, (wert, label) in enumerate([("98,7 %", "Hauptschild (620 Bilder)"),
+                                   ("99,2 %", "Zusatzschild vorhanden"),
                                    ("86,5 %", "alle Zusatzzeichen exakt"),
-                                   ("94,1 %", "Zielgruppe korrekt¹")]):
+                                   ("93,6 %", "Zielgruppe korrekt¹")]):
     zahl(s, L + i * (w + 228600), 1450000, w, wert, label)
 karte(s, L, 3200000, B, 2000000, "Einordnung",
-      ["Micro-F1 Zusatzzeichen 0,91, Makro-F1 nur 0,56 (Grund: Folie 7)",
+      ["Micro-F1 Zusatzzeichen 0,91, Makro-F1 nur 0,54 (Grund: Folie 7)",
        "Gegenmaßnahme „keins“ auf 300 begrenzt: +0,6 bis +1,4 Punkte, im Rauschen → nicht übernommen",
        "¹ nur Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert"])
 quelle(s, "Quelle: [3] K. He et al., IEEE CVPR 2016 (ResNet-18)")
@@ -195,18 +195,18 @@ karte(s, L + 7200000, 1400000, B - 7200000, 4500000, "3 Seeds (25 / 50 / 150)",
        "0, 100, alle: ein Lauf", "0 echte Bilder: 0 % (Synset allein reicht nicht)", "Achse beginnt bei 75 %", "¹ Zielgruppe nur bei Schildern, deren Zusatz sie ändert"], 13)
 
 # 4) Klassenanalyse
-s = neue_folie("Warum Makro-F1 nur 0,56 ist",
-    "Micro-F1 ist mit 0,91 gut, Makro-F1 mit 0,56 schwach. Die Aufschlüsselung je Klasse zeigt den Grund: Vier "
+s = neue_folie("Warum Makro-F1 nur 0,54 ist",
+    "Micro-F1 ist mit 0,91 gut, Makro-F1 mit 0,54 schwach. Die Aufschlüsselung je Klasse zeigt den Grund: Vier "
     "Klassen haben kein einziges echtes Trainingsbild, zwei weitere nur fünf bis sieben. Die kann das Netz nicht "
     "lernen, weil Synset keine Zusatzzeichen-Labels liefert. Ohne die vier Klassen ohne Trainingsbilder liegt Makro-F1 "
-    "bei 0,68. Die Pfeile sind trotz 20 bis 60 Bildern mittelmäßig. Die Verwechslungsmatrix zeigt: Sie werden nicht "
-    "verwechselt, sondern übersehen, 12 von 25 Pfeilen im Test, links und rechts nur einmal vertauscht. Eine eigene "
-    "Schwelle je Klasse hilft nicht, deshalb trainiere ich mit häufiger gezogenen Pfeilbildern neu.")
+    "bei 0,66. Die Pfeile wurden kaum verwechselt, sondern übersehen: zuerst 12 von 25 im Test. Eine eigene Schwelle "
+    "je Klasse half nicht. Seit Pfeilbilder fünfmal so oft gezogen werden, erkennt das Modell 15 statt 9 der 25 Pfeile, "
+    "ohne dass die Gesamtwerte sinken. Bei sieben bis neun Testbildern je Pfeilklasse ist das eine Tendenz.")
 werte = [("Abschleppen", 0, 0.0), ("Bei Nässe", 0, 0.0), ("Zeitangabe", 0, 0.0), ("Text (Anlieger frei)", 0, 0.0),
-         ("Straßenbahn", 5, 0.0), ("Umweltzone frei", 7, 0.0), ("andere", 30, 0.2), ("Pfeil links", 33, 0.4),
-         ("Entfernung", 36, 0.59), ("Pfeile beidseitig", 20, 0.8), ("Pfeil rechts", 60, 0.47), ("Bus", 132, 0.79),
-         ("Bus frei", 109, 0.74), ("Schwerbehinderte", 128, 0.97), ("LKW", 151, 0.96), ("Rad frei", 190, 0.97),
-         ("PKW", 136, 0.99), ("LKW, Bus, Anhänger", 317, 1.0)]
+         ("Straßenbahn", 5, 0.0), ("Umweltzone frei", 7, 0.0), ("andere", 30, 0.0), ("Pfeil links", 33, 0.6),
+         ("Entfernung", 36, 0.59), ("Pfeile beidseitig", 20, 0.67), ("Pfeil rechts", 60, 0.78), ("Bus", 132, 0.82),
+         ("Bus frei", 109, 0.81), ("Schwerbehinderte", 128, 0.97), ("LKW", 151, 0.93), ("Rad frei", 190, 0.97),
+         ("PKW", 136, 0.99), ("LKW, Bus, Anhänger", 317, 0.99)]
 cd = CategoryChartData()
 werte.sort(key=lambda w: (w[2], w[1]))
 cd.categories = [f"{n} ({t})" for n, t, _ in werte]
@@ -226,21 +226,21 @@ for i, (_, t, _) in enumerate(werte):
     pt.format.fill.fore_color.theme_color = MSO_THEME_COLOR.ACCENT_2 if t < 10 else MSO_THEME_COLOR.ACCENT_1
 karte(s, L + 7200000, 1350000, B - 7200000, 4650000, "Befund",
       ["In Klammern: echte Trainingsbilder", "0–7 Bilder: Balken fehlen, nicht lernbar",
-       "Micro-F1 0,91 · Makro-F1 0,56", "ohne Klassen ohne Trainingsbilder: 0,68",
-       "Pfeile: 12 von 25 übersehen, nur 1× links/rechts vertauscht"], 13)
+       "Micro-F1 0,91 · Makro-F1 0,54", "ohne Klassen ohne Trainingsbilder: 0,66",
+       "Pfeile: Oversampling ×5 → 15 statt 9 von 25 erkannt"], 13)
 
 # 5) Risiken
 s = neue_folie("Risiken und Gegenmaßnahmen",
     "Vier Risiken aus dem Projektplan und was daraus geworden ist. Die Metriken sind mit Tests abgesichert. Das "
     "fehlende Hauptschild-Label habe ich durch Nachlabeln behoben. Die Begrenzung der Klasse ohne Zusatzzeichen "
-    "brachte nichts Messbares. Die Lernkurve beruht jetzt auf drei Seeds statt einem. Übersehene Pfeile gehe ich mit Oversampling an.")
+    "brachte nichts Messbares. Die Lernkurve beruht jetzt auf drei Seeds statt einem. Übersehene Pfeile habe ich mit Oversampling verringert.")
 zeilen = [("Risiko", "Gegenmaßnahme", "Stand"),
           ("Fehler in einer Metrik", "Kennzahlen ausgelagert, 16 Unit-Tests", "erledigt"),
           ("Hauptschild fehlt (Mapillary „unbekannt“)", "558 Ausschnitte nachgelabelt", "erledigt, 620/651"),
           ("„keins“ dominiert (2.199 von 4.009)", "höchstens 300 „keins“ verglichen", "geprüft, kein Gewinn"),
           ("Lernkurve aus nur einem Lauf", "Stufen 25/50/150 mit 3 Seeds", "erledigt, ± < 1 Punkt ab 50"),
-          ("Seltene Klassen ohne echte Bilder", "Kennzahl über trainierbare Klassen", "umgesetzt, 0,68"),
-          ("Pfeile übersehen (12 von 25)", "Schwelle je Klasse; Pfeil-Oversampling", "kein Gewinn; läuft")]
+          ("Seltene Klassen ohne echte Bilder", "Kennzahl über trainierbare Klassen", "umgesetzt, 0,66"),
+          ("Pfeile übersehen (12 von 25)", "Schwelle je Klasse; Pfeil-Oversampling ×5", "Schwelle kein Gewinn; 15 statt 9 von 25")]
 tb = s.shapes.add_table(len(zeilen), 3, Emu(L), Emu(1450000), Emu(B), Emu(3600000)).table
 tb.columns[0].width, tb.columns[1].width, tb.columns[2].width = Emu(4000000), Emu(4000000), Emu(B - 8000000)
 for r, z in enumerate(zeilen):
@@ -254,12 +254,12 @@ for r, z in enumerate(zeilen):
 
 # 6) Nächste Schritte
 s = neue_folie("Nächste Schritte bis zum Abschluss",
-    "Bis zum Abschluss im Januar: den Lauf mit häufiger gezogenen Pfeilbildern auswerten, Architektur B mit U-Net "
+    "Bis zum Abschluss im Januar: den Pfeil-Gewinn mit weiteren Seeds absichern, Architektur B mit U-Net "
     "als Vergleich einordnen, B liegt beim exakten Zusatz bei 46 statt 86 Prozent, und die Lernkurve sowie E1 fertig "
     "auswerten. Der Demonstrator steht bereits und gibt für ein Foto Regel, Zielgruppe und Grad-CAM aus.")
 w = (B - 2 * 228600) // 3
 for i, (kopf, text) in enumerate([
-        ("Modell", ["Pfeil-Oversampling auswerten", "Architektur B (U-Net) vs. A: 46 % vs. 86,5 % exakt"]),
+        ("Modell", ["Pfeil-Oversampling mit weiteren Seeds absichern", "Architektur B (U-Net) vs. A: 46 % vs. 86,5 % exakt"]),
         ("Auswertung", ["Lernkurve mit Fehlerbalken", "E1: synthetisch vs. echt"]),
         ("Demonstrator", ["fertig: Foto rein, Regel, Zielgruppe und Grad-CAM raus", "Abschluss 19./26.01.2027"])]):
     karte(s, L + i * (w + 228600), 1450000, w, 2400000, kopf, text)
