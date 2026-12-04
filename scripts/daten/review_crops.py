@@ -22,6 +22,8 @@ Beispiele:
   python scripts/daten/review_crops.py --split test
   python scripts/daten/review_crops.py --mit-none         # auch Hauptschilder ohne Zusatzzeichen prüfen
   python scripts/daten/review_crops.py --statistik        # Zählung je Klasse und Split, ohne Fenster
+  python scripts/daten/review_crops.py --split train --klassen "Bei Nässe,Abschleppen"
+                                            # nur neue Ausschnitte dieser Klassen
   python scripts/daten/review_crops.py --nachpruefen "andere,Länge einer Strecke"
                                             # schon geprüfte Ausschnitte dieser Klassen erneut zeigen
 """
@@ -167,6 +169,13 @@ def review(args, keys=None):
     else:
         todo = [i for i, it in enumerate(items) if it["crop"] not in done]
         print(f"{len(items)} Ausschnitte, davon {len(items) - len(todo)} schon geprüft.")
+    if args.klassen:
+        wanted = {k.strip() for k in args.klassen.split(",")}
+        unknown = wanted - {name for name, _ in KLASSEN}
+        if unknown:
+            sys.exit(f"Unbekannte Klasse(n): {', '.join(sorted(unknown))}")
+        todo = [i for i in todo if wanted & set(items[i]["vorschlag"])]
+        print(f"Davon {len(todo)} mit Vorschlag {', '.join(sorted(wanted))}.")
     if not todo:
         return
 
@@ -267,6 +276,8 @@ if __name__ == "__main__":
     parser.add_argument("--statistik", action="store_true", help="nur Zählung ausgeben")
     parser.add_argument("--nachpruefen", default=None,
                         help="kommagetrennte Klassen: schon geprüfte Ausschnitte dieser Klassen erneut zeigen")
+    parser.add_argument("--klassen", default=None,
+                        help="kommagetrennte Klassen: nur ungeprüfte Ausschnitte mit diesem Vorschlag zeigen")
     args = parser.parse_args()
     if not os.path.exists(LABELS):
         sys.exit(f"{LABELS} fehlt. Zuerst: python scripts/daten/crop_signs.py mapillary")

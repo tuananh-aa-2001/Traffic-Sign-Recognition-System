@@ -40,13 +40,16 @@ def neue_folie(titel, notiz):
     s = p.slides.add_slide(LAYOUT)
     s.shapes.title.text = titel
     for name in ("Fußzeilenplatzhalter 1", "Foliennummernplatzhalter 2"):
-        s.shapes._spTree.append(copy.deepcopy(el[name]))
+        e = copy.deepcopy(el[name])
+        e.xpath("./*[1]/p:cNvPr")[0].set("id", str(s.shapes._next_shape_id))
+        s.shapes._spTree.append(e)
     s.notes_slide.notes_text_frame.text = notiz
     return s
 
 
 def kopie(s, name, x, y, w, h, text=None, groesse=None, fett=None):
     e = copy.deepcopy(el[name])
+    e.xpath("./*[1]/p:cNvPr")[0].set("id", str(s.shapes._next_shape_id))   # eigene ID je Kopie (Animationen)
     s.shapes._spTree.append(e)
     sh = s.shapes[-1]
     sh.left, sh.top, sh.width, sh.height = Emu(x), Emu(y), Emu(w), Emu(h)
@@ -98,7 +101,8 @@ def bild(s, pfad, x, y, w):
 
 
 def tabelle(s, zeilen, x, y, w, h, breiten, groesse=16):
-    tb = s.shapes.add_table(len(zeilen), len(zeilen[0]), Emu(x), Emu(y), Emu(w), Emu(h)).table
+    rahmen = s.shapes.add_table(len(zeilen), len(zeilen[0]), Emu(x), Emu(y), Emu(w), Emu(h))
+    tb = rahmen.table
     for c, b in enumerate(breiten):
         tb.columns[c].width = Emu(b)
     for r, z in enumerate(zeilen):
@@ -109,7 +113,63 @@ def tabelle(s, zeilen, x, y, w, h, breiten, groesse=16):
                 for run in para.runs:
                     run.font.size = Pt(groesse)
                     run.font.bold = r == 0
-    return tb
+    return rahmen
+
+
+ANIM = []   # (Folie, Klickgruppen); Ziel = Form oder (Form, erster Absatz, letzter Absatz)
+
+
+def animiere(folie, gruppen):
+    """Effekt "Erscheinen" (presetID 1) auf Klick, wie in den Folien aus der Einstiegspräsentation.
+    Jede Gruppe ist ein Klick; alle Ziele einer Gruppe erscheinen gemeinsam."""
+    from lxml import etree
+    P = "http://schemas.openxmlformats.org/presentationml/2006/main"
+    n = [2]
+
+    def nid():
+        n[0] += 1
+        return n[0]
+
+    def ziel(z):
+        if isinstance(z, tuple):
+            form, st, end = z
+            return f'<p:spTgt spid="{form.shape_id}"><p:txEl><p:pRg st="{st}" end="{end}"/></p:txEl></p:spTgt>'
+        return f'<p:spTgt spid="{z.shape_id}"/>'
+
+    klicks, bld = [], []
+    for gruppe in gruppen:
+        effekte = []
+        for k, z in enumerate(gruppe):
+            art = "clickEffect" if k == 0 else "withEffect"
+            effekte.append(
+                f'<p:par><p:cTn id="{nid()}" presetID="1" presetClass="entr" presetSubtype="0" fill="hold" '
+                f'grpId="0" nodeType="{art}"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>'
+                f'<p:set><p:cBhvr><p:cTn id="{nid()}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/>'
+                f'</p:stCondLst></p:cTn><p:tgtEl>{ziel(z)}</p:tgtEl><p:attrNameLst><p:attrName>style.visibility'
+                f'</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>'
+                f'</p:childTnLst></p:cTn></p:par>')
+            form = z[0] if isinstance(z, tuple) else z
+            if form.shape_type == 6 or form.has_chart or form.has_table:          # Grafikrahmen
+                bld.append(f'<p:bldGraphic spid="{form.shape_id}" grpId="0"><p:bldAsOne/></p:bldGraphic>')
+            elif not isinstance(z, tuple) and form.shape_type != 13:              # Textfeld/Form, kein Bild
+                bld.append(f'<p:bldP spid="{form.shape_id}" grpId="0"/>')
+        a, b = nid(), nid()
+        klicks.append(f'<p:par><p:cTn id="{a}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst>'
+                      f'<p:childTnLst><p:par><p:cTn id="{b}" fill="hold"><p:stCondLst><p:cond delay="0"/>'
+                      f'</p:stCondLst><p:childTnLst>{"".join(effekte)}</p:childTnLst></p:cTn></p:par>'
+                      f'</p:childTnLst></p:cTn></p:par>')
+    xml = (f'<p:timing xmlns:p="{P}"><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">'
+           f'<p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq">'
+           f'<p:childTnLst>{"".join(klicks)}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0">'
+           f'<p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0">'
+           f'<p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par>'
+           f'</p:tnLst>{"<p:bldLst>" + "".join(dict.fromkeys(bld)) + "</p:bldLst>" if bld else ""}</p:timing>')
+    sld = folie._element
+    alt = sld.find(f"{{{P}}}timing")
+    if alt is not None:
+        sld.remove(alt)
+    nach = sld.find(f"{{{P}}}clrMapOvr")
+    nach.addnext(etree.fromstring(xml))
 
 
 def stil(chart):
@@ -152,12 +212,13 @@ s = neue_folie("Echte Testfotos aus fremden Regionen",
     "synthetische Bilder weitgehend: In E1 erkennt ein Netz, das nur Synset gesehen hat, 92,4 Prozent der echten "
     "GTSRB-Testbilder, mit echten GTSRB-Bildern trainiert sind es 99,4 Prozent. Unten ein paar echte Ausschnitte "
     "aus dem Testsatz.")
-text(s, L, 1400000, B, 1500000,
+t = text(s, L, 1400000, B, 1500000,
      ["651 Testbilder aus Aachen, der Eifel und Köln, 4.009 Trainingsausschnitte aus dem übrigen Deutschland.",
       "Mehr als die Hälfte der Trainingsausschnitte hat kein Zusatzzeichen.",
       "558 Hauptschilder, die Mapillary nicht kannte, habe ich von Hand nachgelabelt.",
       "E1: Nur mit Synset trainiert, erkennt das Netz 92,4 % der echten GTSRB-Testbilder, mit GTSRB 99,4 %."])
-bild(s, f"{BILDER}/ausschnitte.png", L, 3250000, B)
+b = bild(s, f"{BILDER}/ausschnitte.png", L, 3250000, B)
+ANIM.append((s, [[(t, 0, 2)], [(t, 3, 3)], [b]]))
 quelle(s, "Unten: echte Test-Ausschnitte mit ihrem Zusatzzeichen. "
           "Quellen: [2] Mapillary, Fotos CC BY-SA 4.0 · [1] J. Stallkamp et al., 2012 (GTSRB) · "
           "[6] A. Sielemann et al., IEEE ITSC 2024")
@@ -169,11 +230,12 @@ s = neue_folie("Ergebnis Modell A auf echten Testfotos",
     "Zusatzzeichen exakt, und bei 94 Prozent der Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert, "
     "leitet es die richtige Zielgruppe ab. Unten zwei echte Testfotos: links erkennt es den Pfeil, rechts "
     "übersieht es ihn, obwohl Hauptschild und Zusatzschild klar zu sehen sind.")
-tabelle(s, [("Hauptschild (620 Bilder)", "Zusatzschild vorhanden", "Alle Zusatzzeichen exakt", "Zielgruppe richtig"),
+tab = tabelle(s, [("Hauptschild (620 Bilder)", "Zusatzschild vorhanden", "Alle Zusatzzeichen exakt", "Zielgruppe richtig"),
             ("98,7 %", "99,2 %", "86,5 %", "93,6 %")], L, 1400000, B, 800000, [B // 4] * 4, 18)
 bw = (B - 300000) // 2
-bild(s, f"{BILDER}/beispiel_richtig.png", L, 2450000, bw)
-bild(s, f"{BILDER}/beispiel_falsch.png", L + bw + 300000, 2450000, bw)
+b1 = bild(s, f"{BILDER}/beispiel_richtig.png", L, 2450000, bw)
+b2 = bild(s, f"{BILDER}/beispiel_falsch.png", L + bw + 300000, 2450000, bw)
+ANIM.append((s, [[tab], [b1], [b2]]))
 quelle(s, "Zielgruppe gezählt bei Schildern, deren Zusatzzeichen sie ändert. "
           "Quellen: [2] Mapillary · [3] K. He et al., IEEE CVPR 2016")
 
@@ -190,9 +252,10 @@ cd = CategoryChartData()
 cd.categories = ["25", "50", "100", "150", "alle"]
 cd.add_series("Zielgruppe richtig", (0.893, 0.937, 0.945, 0.951, 0.923))
 cd.add_series("Zusatzzeichen exakt", (0.814, 0.859, 0.871, 0.871, 0.836))
-text(s, L, 1350000, B, 500000, "Ohne echte Bilder erkennt das Netz kein Zusatzzeichen. "
+t = text(s, L, 1350000, B, 500000, "Ohne echte Bilder erkennt das Netz kein Zusatzzeichen. "
      "Ab 50 Bildern je Zusatzzeichen kommt kaum noch etwas dazu.")
 gf = s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, Emu(L), Emu(1900000), Emu(B), Emu(4100000), cd)
+ANIM.append((s, [[gf], [t]]))
 ch = gf.chart
 stil(ch)
 ch.value_axis.maximum_scale, ch.value_axis.minimum_scale = 1.0, 0.75
@@ -246,11 +309,12 @@ for i, (_, t, _) in enumerate(werte):
     pt = ser.points[i]
     pt.format.fill.solid()
     pt.format.fill.fore_color.theme_color = MSO_THEME_COLOR.TEXT_1 if "Pfeil" in werte[i][0] else MSO_THEME_COLOR.ACCENT_1
-text(s, L + 6900000, 1450000, B - 6900000, 4400000,
+t = text(s, L + 6900000, 1450000, B - 6900000, 4400000,
      ["Vier Klassen haben kein einziges echtes Trainingsbild. Die kann das Netz nicht lernen.",
       "Ohne sie liegt Makro-F1 bei 0,66.",
       "Die Pfeile wurden oft übersehen, aber kaum verwechselt. Seit Pfeilbilder fünfmal so oft im Training "
       "vorkommen, erkennt das Modell 15 statt 9 der 25 Pfeile im Test."], 17)
+ANIM.append((s, [[gf], [(t, 0, 1)], [(t, 2, 2)]]))
 quelle(s, "F1 je Zusatzzeichen auf den echten Testfotos. In Klammern: echte Trainingsbilder der Klasse. Pfeile dunkel hervorgehoben.")
 
 # 5) Risiken
@@ -259,13 +323,14 @@ s = neue_folie("Risiken und was daraus geworden ist",
     "Die Begrenzung der Bilder ohne Zusatzzeichen brachte nichts Messbares. Die Lernkurve beruht jetzt auf drei "
     "Seeds. Bei den Pfeilen half eine eigene Schwelle nicht, häufiger gezogene Pfeilbilder dagegen schon. Die "
     "Metriken selbst sind mit 16 Unit-Tests abgesichert.")
-tabelle(s, [("Risiko", "Was ich getan habe", "Ergebnis"),
+tab = tabelle(s, [("Risiko", "Was ich getan habe", "Ergebnis"),
             ("Hauptschild fehlt bei Mapillary", "558 Ausschnitte nachgelabelt", "620 statt 490 Testbilder mit Label"),
             ("Zu viele Bilder ohne Zusatzzeichen", "Höchstens 300 davon im Training", "Kein messbarer Gewinn"),
             ("Lernkurve aus nur einem Lauf", "25, 50 und 150 Bilder mit drei Seeds", "Ab 50 Bildern unter einem Punkt Streuung"),
             ("Pfeile werden übersehen", "Eigene Schwelle je Klasse, dann Pfeilbilder häufiger gezogen",
              "Schwelle half nicht, so werden 15 statt 9 von 25 erkannt")],
         L, 1450000, B, 3400000, [3300000, 3800000, B - 7100000], 16)
+ANIM.append((s, [[tab]]))
 
 # 6) Nächste Schritte
 s = neue_folie("Bis zum Abschluss",
@@ -273,14 +338,16 @@ s = neue_folie("Bis zum Abschluss",
     "weiteren Seeds ab. Anfang Januar ordne ich Architektur B als Vergleich ein, sie liegt beim exakten Zusatz bei "
     "46 statt 86 Prozent. Mitte Januar folgen Bericht und Vorführung des Demonstrators, der für ein "
     "Foto Regel, Zielgruppe und Grad-CAM ausgibt.")
+zeilen = []
 for k, (wann, was) in enumerate([
         ("bis Weihnachten", "Lernkurve mit Pfeil-Oversampling neu rechnen, Pfeil-Ergebnis mit weiteren Seeds absichern"),
         ("Anfang Januar", "Architektur B (U-Net, zweistufig) als Vergleich zu A einordnen"),
         ("Mitte Januar", "Bericht schreiben, Demonstrator für die Vorführung vorbereiten"),
         ("19./26.01.2027", "Abschluss")]):
     y = 1550000 + k * 1000000
-    kopie(s, "Kopf Synset", L, y, 2600000, 500000, wann, 20)
-    text(s, L + 2800000, y, B - 2800000, 800000, was, 20)
+    zeilen.append([kopie(s, "Kopf Synset", L, y, 2600000, 500000, wann, 20),
+                   text(s, L + 2800000, y, B - 2800000, 800000, was, 20)])
+ANIM.append((s, zeilen))
 
 # Reihenfolge: Titel, Frage, Ansatz, 6 neue Folien, Quellen, Dank; Folien 2 (Problem) und 4 (Daten) raus
 lst = p.slides._sldIdLst
@@ -317,5 +384,7 @@ for nr, folie in enumerate(p.slides, 1):
             texte = sh._element.findall(".//" + qn("a:t"))
             for i, t in enumerate(texte):
                 t.text = str(nr) if i == 0 else ""
+for folie, gruppen in ANIM:
+    animiere(folie, gruppen)
 p.save(OUT)
 print("ok", len(p.slides))
