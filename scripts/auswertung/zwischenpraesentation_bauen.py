@@ -206,16 +206,17 @@ L, B = 825500, 10541000   # linker Rand, Inhaltsbreite
 BILDER = "praesentationen/bilder"     # scripts/auswertung/folienbilder.py
 s = neue_folie("Echte Testfotos aus fremden Regionen",
     "Seit der Einstiegspräsentation sind die echten Daten fertig. 651 Testbilder aus Aachen, der Eifel und Köln, "
-    "die nie im Training vorkommen. Gut 4000 Trainingsausschnitte aus dem übrigen Deutschland, davon mehr als die "
-    "Hälfte ohne Zusatzzeichen. Bei 558 Ausschnitten kannte Mapillary das Hauptschild nicht; die habe ich "
+    "die nie im Training vorkommen. Gut 4600 Trainingsausschnitte aus dem übrigen Deutschland, davon rund 600 gezielt "
+    "für seltene Zusatzzeichen nachgeladen und mehr als die Hälfte ohne Zusatzzeichen. Bei 592 Ausschnitten kannte "
+    "Mapillary das Hauptschild nicht; die habe ich "
     "nachgelabelt, jetzt haben 620 der 651 Testbilder ein Hauptschild-Label statt 490. Für das Hauptschild reichen "
     "synthetische Bilder weitgehend: In E1 erkennt ein Netz, das nur Synset gesehen hat, 92,4 Prozent der echten "
     "GTSRB-Testbilder, mit echten GTSRB-Bildern trainiert sind es 99,4 Prozent. Unten ein paar echte Ausschnitte "
     "aus dem Testsatz.")
 t = text(s, L, 1400000, B, 1500000,
-     ["651 Testbilder aus Aachen, der Eifel und Köln, 4.009 Trainingsausschnitte aus dem übrigen Deutschland.",
+     ["651 Testbilder aus Aachen, der Eifel und Köln, 4.638 Trainingsausschnitte aus dem übrigen Deutschland.",
       "Mehr als die Hälfte der Trainingsausschnitte hat kein Zusatzzeichen.",
-      "558 Hauptschilder, die Mapillary nicht kannte, habe ich von Hand nachgelabelt.",
+      "592 Hauptschilder, die Mapillary nicht kannte, habe ich nachgelabelt.",
       "E1: Nur mit Synset trainiert, erkennt das Netz 92,4 % der echten GTSRB-Testbilder, mit GTSRB 99,4 %."])
 b = bild(s, f"{BILDER}/ausschnitte.png", L, 3250000, B)
 ANIM.append((s, [[(t, 0, 2)], [(t, 3, 3)], [b]]))
@@ -225,13 +226,13 @@ quelle(s, "Unten: echte Test-Ausschnitte mit ihrem Zusatzzeichen. "
 
 # 2) Ergebnis Modell A
 s = neue_folie("Ergebnis Modell A auf echten Testfotos",
-    "Das ist Modell A, bestes Modell aus Epoche 9 von 15, gemessen nur auf den echten Testfotos. Das Hauptschild "
+    "Das ist Modell A, bestes Modell aus Epoche 12 von 15, gemessen nur auf den echten Testfotos. Das Hauptschild "
     "erkennt es fast immer, ob ein Zusatzschild da ist ebenfalls. Bei 86 Prozent der Bilder stimmen alle "
-    "Zusatzzeichen exakt, und bei 94 Prozent der Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert, "
+    "Zusatzzeichen exakt, und bei 95 Prozent der Schilder, bei denen das Zusatzzeichen die Zielgruppe ändert, "
     "leitet es die richtige Zielgruppe ab. Unten zwei echte Testfotos: links erkennt es den Pfeil, rechts "
     "übersieht es ihn, obwohl Hauptschild und Zusatzschild klar zu sehen sind.")
 tab = tabelle(s, [("Hauptschild (620 Bilder)", "Zusatzschild vorhanden", "Alle Zusatzzeichen exakt", "Zielgruppe richtig"),
-            ("98,7 %", "99,2 %", "86,5 %", "93,6 %")], L, 1400000, B, 800000, [B // 4] * 4, 18)
+            ("98,2 %", "99,7 %", "86,2 %", "94,5 %")], L, 1400000, B, 800000, [B // 4] * 4, 18)
 bw = (B - 300000) // 2
 b1 = bild(s, f"{BILDER}/beispiel_richtig.png", L, 2450000, bw)
 b2 = bild(s, f"{BILDER}/beispiel_falsch.png", L + bw + 300000, 2450000, bw)
@@ -280,18 +281,21 @@ quelle(s, "Fehlerbalken: Standardabweichung über drei Seeds (25, 50, 150 Bilder
           "Zielgruppe gezählt bei Schildern, deren Zusatzzeichen sie ändert. Achse beginnt bei 75 %.")
 
 # 4) Klassenanalyse
-s = neue_folie("Warum Makro-F1 nur 0,54 ist",
-    "Micro-F1 ist mit 0,91 gut, Makro-F1 mit 0,54 schwach. Die Aufschlüsselung je Klasse zeigt den Grund: Vier "
-    "Klassen haben kein einziges echtes Trainingsbild, zwei weitere nur fünf bis sieben. Die kann das Netz nicht "
-    "lernen, weil Synset keine Zusatzzeichen-Labels liefert. Ohne die vier Klassen ohne Trainingsbilder liegt Makro-F1 "
-    "bei 0,66. Die Pfeile wurden kaum verwechselt, sondern übersehen: zuerst 12 von 25 im Test. Eine eigene Schwelle "
-    "je Klasse half nicht. Seit Pfeilbilder fünfmal so oft gezogen werden, erkennt das Modell 15 statt 9 der 25 Pfeile, "
-    "ohne dass die Gesamtwerte sinken. Bei sieben bis neun Testbildern je Pfeilklasse ist das eine Tendenz.")
-werte = [("Abschleppen", 0, 0.0), ("Bei Nässe", 0, 0.0), ("Zeitangabe", 0, 0.0), ("Text (Anlieger frei)", 0, 0.0),
-         ("Straßenbahn", 5, 0.0), ("Umweltzone frei", 7, 0.0), ("andere", 30, 0.0), ("Pfeil links", 33, 0.6),
-         ("Entfernung", 36, 0.59), ("Pfeile beidseitig", 20, 0.67), ("Pfeil rechts", 60, 0.78), ("Bus", 132, 0.82),
-         ("Bus frei", 109, 0.81), ("Schwerbehinderte", 128, 0.97), ("LKW", 151, 0.93), ("Rad frei", 190, 0.97),
-         ("PKW", 136, 0.99), ("LKW, Bus, Anhänger", 317, 0.99)]
+s = neue_folie("Warum Makro-F1 nur 0,64 ist",
+    "Micro-F1 ist mit 0,91 gut, Makro-F1 mit 0,64 schwächer. Die Aufschlüsselung je Klasse zeigt den Grund: "
+    "Seltene Zusatzzeichen hatten kaum oder gar keine echten Trainingsbilder, und Synset liefert keine "
+    "Zusatzzeichen-Labels. Für sechs solche Klassen habe ich gezielt echte Fotos bei Mapillary nachgeladen und "
+    "geprüft. Damit stieg Makro-F1 von 0,54 auf 0,64: Bei Nässe wird jetzt erkannt, Straßenbahn teilweise. "
+    "Abschleppen liest das Netz noch als PKW frei, weil das Piktogramm ein Auto zeigt; für Text und Zeitangabe gab "
+    "es nur drei bis fünf Fotos. Die Pfeile wurden kaum verwechselt, sondern übersehen. Eine eigene Schwelle je "
+    "Klasse half nicht. Seit Pfeilbilder fünfmal so oft gezogen werden, erkennt das Modell 16 statt 9 der 25 Pfeile. "
+    "Bei einem bis neun Testbildern je seltener Klasse ist das alles eine Tendenz.")
+# F1 aus multitask_ergebnisse/multitask_selten/ergebnis.json, Trainingsbilder = echte Ausschnitte außerhalb des Tests
+werte = [("Abschleppen", 23, 0.0), ("Bei Nässe", 77, 1.0), ("Zeitangabe", 3, 0.0), ("Text (Anlieger frei)", 5, 0.0),
+         ("Straßenbahn", 32, 0.5), ("Umweltzone frei", 31, 0.0), ("andere", 30, 0.0), ("Pfeil links", 38, 0.73),
+         ("Entfernung", 38, 0.59), ("Pfeile beidseitig", 20, 0.62), ("Pfeil rechts", 73, 0.89), ("Bus", 132, 0.66),
+         ("Bus frei", 109, 0.81), ("Schwerbehinderte", 128, 0.97), ("LKW", 151, 0.89), ("Rad frei", 191, 0.98),
+         ("PKW", 138, 0.99), ("LKW, Bus, Anhänger", 317, 0.99)]
 cd = CategoryChartData()
 werte.sort(key=lambda w: (w[2], w[1]))
 cd.categories = [f"{n} ({t})" for n, t, _ in werte]
@@ -310,26 +314,29 @@ for i, (_, t, _) in enumerate(werte):
     pt.format.fill.solid()
     pt.format.fill.fore_color.theme_color = MSO_THEME_COLOR.TEXT_1 if "Pfeil" in werte[i][0] else MSO_THEME_COLOR.ACCENT_1
 t = text(s, L + 6900000, 1450000, B - 6900000, 4400000,
-     ["Vier Klassen haben kein einziges echtes Trainingsbild. Die kann das Netz nicht lernen.",
-      "Ohne sie liegt Makro-F1 bei 0,66.",
+     ["Für sechs seltene Klassen habe ich gezielt echte Fotos nachgeladen. Makro-F1 stieg von 0,54 auf 0,64.",
+      "Abschleppen hält das Netz noch für PKW frei, für Text und Zeitangabe gibt es nur drei bis fünf Fotos.",
       "Die Pfeile wurden oft übersehen, aber kaum verwechselt. Seit Pfeilbilder fünfmal so oft im Training "
-      "vorkommen, erkennt das Modell 15 statt 9 der 25 Pfeile im Test."], 17)
+      "vorkommen, erkennt das Modell 16 statt 9 der 25 Pfeile im Test."], 17)
 ANIM.append((s, [[gf], [(t, 0, 1)], [(t, 2, 2)]]))
 quelle(s, "F1 je Zusatzzeichen auf den echten Testfotos. In Klammern: echte Trainingsbilder der Klasse. Pfeile dunkel hervorgehoben.")
 
 # 5) Risiken
 s = neue_folie("Risiken und was daraus geworden ist",
-    "Vier Risiken und was ich dagegen getan habe. Das fehlende Hauptschild-Label habe ich durch Nachlabeln behoben. "
+    "Fünf Risiken und was ich dagegen getan habe. Das fehlende Hauptschild-Label habe ich durch Nachlabeln behoben. "
     "Die Begrenzung der Bilder ohne Zusatzzeichen brachte nichts Messbares. Die Lernkurve beruht jetzt auf drei "
-    "Seeds. Bei den Pfeilen half eine eigene Schwelle nicht, häufiger gezogene Pfeilbilder dagegen schon. Die "
+    "Seeds. Bei den Pfeilen half eine eigene Schwelle nicht, häufiger gezogene Pfeilbilder dagegen schon. Für "
+    "seltene Klassen ohne echte Bilder habe ich gezielt Fotos nachgeladen, das hob Makro-F1 auf 0,64. Die "
     "Metriken selbst sind mit 16 Unit-Tests abgesichert.")
 tab = tabelle(s, [("Risiko", "Was ich getan habe", "Ergebnis"),
-            ("Hauptschild fehlt bei Mapillary", "558 Ausschnitte nachgelabelt", "620 statt 490 Testbilder mit Label"),
+            ("Hauptschild fehlt bei Mapillary", "592 Ausschnitte nachgelabelt", "620 statt 490 Testbilder mit Label"),
             ("Zu viele Bilder ohne Zusatzzeichen", "Höchstens 300 davon im Training", "Kein messbarer Gewinn"),
             ("Lernkurve aus nur einem Lauf", "25, 50 und 150 Bilder mit drei Seeds", "Ab 50 Bildern unter einem Punkt Streuung"),
             ("Pfeile werden übersehen", "Eigene Schwelle je Klasse, dann Pfeilbilder häufiger gezogen",
-             "Schwelle half nicht, so werden 15 statt 9 von 25 erkannt")],
-        L, 1450000, B, 3400000, [3300000, 3800000, B - 7100000], 16)
+             "Schwelle half nicht, so werden 16 statt 9 von 25 erkannt"),
+            ("Seltene Klassen ohne echte Bilder", "Gezielt Mapillary-Fotos nachgeladen und geprüft",
+             "Makro-F1 0,54 auf 0,64, Abschleppen noch nicht")],
+        L, 1450000, B, 4000000, [3300000, 3800000, B - 7100000], 16)
 ANIM.append((s, [[tab]]))
 
 # 6) Nächste Schritte
