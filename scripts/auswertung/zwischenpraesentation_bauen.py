@@ -343,15 +343,14 @@ ANIM.append((s, [[tab]]))
 
 # 6) Nächste Schritte
 s = neue_folie("Bis zum Abschluss",
-    "Bis Weihnachten sichere ich die Stufe 100 der Lernkurve und Modell A mit "
-    "weiteren Seeds ab. Anfang Januar ordne ich Architektur B als Vergleich ein, sie liegt beim exakten Zusatz bei "
-    "46 statt 86 Prozent. Mitte Januar folgen Bericht und Vorführung des Demonstrators, der für ein "
-    "Foto Regel, Zielgruppe und Grad-CAM ausgibt.")
+    "Bis Weihnachten ziehe ich die seltenen Klassen wie Abschleppen häufiger, damit das Netz sie nicht mehr als "
+    "PKW frei liest, und sichere die Stufe 100 der Lernkurve und Modell A mit weiteren Seeds ab. Im Januar folgen "
+    "Bericht und Vorführung des Demonstrators, der für ein Foto Regel, Zielgruppe und Grad-CAM ausgibt.")
 zeilen = []
 for k, (wann, was) in enumerate([
-        ("bis Weihnachten", "Stufe 100 der Lernkurve und Modell A mit weiteren Seeds absichern"),
-        ("Anfang Januar", "Architektur B (U-Net, zweistufig) als Vergleich zu A einordnen"),
-        ("Mitte Januar", "Bericht schreiben, Demonstrator für die Vorführung vorbereiten"),
+        ("bis Weihnachten", "Seltene Klassen wie Abschleppen häufiger ziehen, Stufe 100 der Lernkurve und Modell A "
+                            "mit weiteren Seeds absichern"),
+        ("Januar", "Bericht schreiben, Demonstrator für die Vorführung vorbereiten"),
         ("19./26.01.2027", "Abschluss")]):
     y = 1550000 + k * 1000000
     zeilen.append([kopie(s, "Kopf Synset", L, y, 2600000, 500000, wann, 20),
