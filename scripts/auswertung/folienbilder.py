@@ -1,7 +1,8 @@
-"""Bilder für die Zwischenpräsentation aus echten Testfotos (Mapillary, CC BY-SA 4.0).
+"""Bilder für Zwischen- und Abschlusspräsentation aus echten Testfotos (Mapillary, CC BY-SA 4.0).
 
   praesentationen/bilder/ausschnitte.png    6 echte Test-Ausschnitte mit Zusatzzeichen (Folie Daten)
   praesentationen/bilder/beispiel_*.png     Ausschnitt mit Vorhersage und Label (Folie Ergebnis)
+  praesentationen/bilder/demo.png           Ausschnitt mit Ausgabe des Demonstrators (Abschluss, Folie Demonstrator)
 
   python scripts/auswertung/folienbilder.py --modell models/multitask/modell.pth
 """
@@ -57,6 +58,35 @@ def beispiel(demo, r, datei):
     return e
 
 
+def demo_bild(demo, test, datei="demo.png"):
+    """Größter Testausschnitt Überholverbot + LKW, Bus, Anhänger, den das Modell vollständig richtig erkennt,
+    mit der Ausgabe des Demonstrators: Erkennung, Regel und Zielgruppe."""
+    for r in sorted((r for r in test if r["haupt_synset"] == "Ueberholverbot" and r["klassen"] == ["LKW, Bus, Anhänger"]),
+                    key=groesse, reverse=True):
+        rgb = lade(r["crop"])
+        e = demo.vorhersage(rgb)
+        if e["haupt"][0][0] == lesbar(r["haupt_synset"]) and [k for k, _ in e["zusatz"]] == r["klassen"]:
+            break
+    else:
+        raise SystemExit("kein passender Testausschnitt für demo.png")
+    g = e["regel"]
+    fig = plt.figure(figsize=(7, 3), dpi=200)
+    ax = fig.add_axes((0, 0, 0.36, 1))
+    ax.imshow(letterbox(rgb, 256))
+    ax.axis("off")
+    zeilen = [("Hauptschild", f"{e['haupt'][0][0]} ({e['haupt'][0][1]:.0%})"),
+              ("Zusatzzeichen", ", ".join(f"{k} ({p:.0%})" for k, p in e["zusatz"])),
+              ("gilt nur für", ", ".join(g["gilt_fuer"])),
+              ("nicht betroffen", ", ".join(g["nicht_betroffen"]))]
+    for i, (kopf, wert) in enumerate(zeilen):
+        y = 0.88 - i * 0.22
+        fig.text(0.4, y, kopf, fontsize=11, fontweight="bold", va="top")
+        fig.text(0.4, y - 0.08, wert, fontsize=11, va="top")
+    fig.savefig(os.path.join(ZIEL, datei), bbox_inches="tight")
+    plt.close(fig)
+    print("Demo:", r["crop"], g["text"])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--modell", default=os.path.join("models", "multitask", "modell.pth"))
@@ -92,6 +122,7 @@ def main():
             break
     beispiel(demo, richtig, "beispiel_richtig.png")
     beispiel(demo, falsch, "beispiel_falsch.png")
+    demo_bild(demo, test)
     print("richtig:", richtig["crop"], richtig["klassen"], "| übersehen:", falsch["crop"], falsch["klassen"])
 
 
