@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schildkombinationen</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Kontexterkennung von Schildkombinationen</h1>
+      <p class="unter">Hauptschild und Zusatzzeichen erkennen und ablesen, für wen die Regel gilt</p>
+    </div>
+    <p class="modell" id="modell">Modell A wird geladen …</p>
+  </header>
+
+  <main>
+    <section class="karte eingabe">
+      <div class="kopfzeile">
+        <h2>1 · Foto und Schildmast</h2>
+        <label class="knopf leise" for="datei">Foto wählen</label>
+        <input type="file" id="datei" accept="image/*" hidden>
+      </div>
+      <div id="buehne" class="buehne leer">
+        <canvas id="leinwand"></canvas>
+        <p id="hinweis">Foto hierher ziehen oder „Foto wählen“.<br>Dann den Schildmast mit der Maus umrahmen.</p>
+      </div>
+      <div class="steuerung">
+        <label class="schalter"><input type="checkbox" id="gradcam" checked> Grad-CAM zeigen</label>
+        <button class="knopf leise" id="zuruecksetzen" disabled>Ganzes Bild</button>
+        <button class="knopf" id="erkennen" disabled>Erkennen</button>
+      </div>
+      <h3>Beispiele aus dem echten Testsatz (Aachen, Eifel, Köln)</h3>
+      <div id="beispiele" class="beispiele"></div>
+    </section>
+
+    <section class="karte ergebnis" id="ergebnis">
+      <h2>2 · Ergebnis</h2>
+      <p class="leerhinweis" id="leerhinweis">Noch nichts erkannt.</p>
+      <div id="inhalt" hidden>
+        <div id="label" class="label" hidden></div>
+        <div id="warnung" class="warnung" hidden>Das Modell ist sich unsicher – Ergebnis mit Vorsicht lesen.</div>
+        <div class="block">
+          <h3>Hauptschild</h3>
+          <div id="haupt"></div>
+        </div>
+        <div class="block">
+          <h3>Zusatzzeichen <span id="vorhanden" class="klein"></span></h3>
+          <div id="zusatz" class="chips"></div>
+          <p id="knapp" class="klein"></p>
+        </div>
+        <div class="block regel">
+          <h3>Regel nach StVO-Tabelle</h3>
+          <p id="regeltext" class="regeltext"></p>
+          <dl id="regel"></dl>
+        </div>
+        <div class="block" id="camblock">
+          <h3>Grad-CAM <span class="klein">– worauf das Netz schaut</span></h3>
+          <img id="cam" alt="Grad-CAM des Ausschnitts">
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>FH Aachen · DLACV · ResNet-18 mit drei Köpfen · läuft lokal auf der CPU · Fotos: Mapillary, CC BY-SA 4.0</footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>

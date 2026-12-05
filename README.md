@@ -22,7 +22,7 @@ Ein Verkehrszeichen gilt oft nur zusammen mit seinem Zusatzzeichen: „Überholv
 | Architektur A | trainiert auf Colab (15 Epochen, T4): Zielgruppe korrekt 94,6 % auf dem echten Test ([Ergebnisse](#ergebnisse)) |
 | E1 (Synset gegen GTSRB) | fertig: Synset-Modell verliert auf GTSRB 6,5 Pp., GTSRB-Modell auf Synset 13 Pp. ([Ergebnisse](#ergebnisse)) |
 | E4 Lernkurve | fertig, mit 3 Seeds bestätigt: ab etwa 50 echten Bildern je Zusatzzeichen flacht die Kurve ab (Zielgruppe korrekt 93,7 ± 0,5 %) ([Ergebnisse](#ergebnisse)) |
-| Demonstrator | Gerüst fertig (Gradio-App mit Regel und Grad-CAM, [Abschnitt 8](#8-demonstrator)); wartet auf das neu trainierte Modell |
+| Demonstrator | Web-App (FastAPI + eigene Oberfläche) mit Regel, Zielgruppe und Grad-CAM, [Abschnitt 8](#8-demonstrator) |
 | A mit nachgelabelten Hauptschildern | vorbereitet (Colab-Abschnitt 7 → `multitask_v2`), wartet auf freie GPU |
 | Zwischenpräsentation (15.12.) | Entwurf: `praesentationen/02_zwischenpraesentation.pptx` |
 | Architektur B (U-Net, zweistufig) | optional (Ausblick); trainiert, auf dem echten Test deutlich schwächer als A |
@@ -155,10 +155,11 @@ Trainiert A je Stufe neu mit höchstens 0 / 25 / 50 / 100 / 150 / allen echten T
 ### 8. Demonstrator
 
 ```powershell
-.\venv\Scripts\python scripts/demo/app.py --modell <Ordner>/multitask_v2/modell.pth   # dann http://127.0.0.1:7860
+.\venv\Scripts\python scripts/demo/webapp.py                   # öffnet http://127.0.0.1:8000
+.\venv\Scripts\python scripts/demo/webapp.py --modell <Ordner>/multitask_selten/modell.pth --port 8000
 ```
 
-Web-App (Gradio, läuft auf der CPU): Foto laden, den Schildmast zuschneiden, „Erkennen“. Ausgabe: die drei wahrscheinlichsten Hauptschilder, Zusatzschild ja/nein, Zusatzzeichen ab 50 %, die Regel nach der StVO-Tabelle (gilt für / ausgenommen / nicht betroffen) und eine Grad-CAM-Heatmap. Bei unsicheren Ergebnissen erscheint ein Hinweis; unten Beispiele aus dem echten Testsatz. Das Modell erwartet Ausschnitte, keine ganzen Straßenfotos. Logik in `src/demo/vorhersage.py`, Tests in `tests/test_demo.py`.
+Web-App mit FastAPI-Backend (`src/demo/webapp.py`) und eigener Oberfläche (`src/demo/web/`), läuft lokal auf der CPU und ohne Internet: Foto laden oder hineinziehen, den Schildmast mit der Maus umrahmen, „Erkennen“. Der Browser schneidet den Rahmen aus und schickt nur den Ausschnitt an `POST /api/erkennen`. Ausgabe: die drei wahrscheinlichsten Hauptschilder, Zusatzschild ja/nein, Zusatzzeichen ab 50 %, die Regel nach der StVO-Tabelle (gilt für / ausgenommen / nicht betroffen) und eine Grad-CAM-Heatmap. Bei unsicheren Ergebnissen erscheint ein Hinweis. Unten Beispiele aus dem echten Testsatz, je eins pro Zusatzzeichen; bei einem Beispiel steht das Label daneben. Das Modell erwartet Ausschnitte, keine ganzen Straßenfotos. Logik in `src/demo/vorhersage.py`, Tests in `tests/test_demo.py` und `tests/test_webapp.py`. Die ältere Gradio-Fassung `scripts/demo/app.py` läuft weiterhin.
 
 ---
 
@@ -252,9 +253,12 @@ Von 25 auf 50 steigen die Werte um 4–5 Punkte und die Streuung fällt unter ei
 │   │   ├── evaluate_gtsrb.py     GTSRB-Baseline: Auswertung
 │   │   ├── export_onnx_gtsrb.py  GTSRB-Baseline: ONNX-Export
 │   │   ├── demo_video.py         Live-Demo der GTSRB-Baseline (Video/Webcam)
-│   │   └── zwischenpraesentation_bauen.py  erzeugt praesentationen/02_zwischenpraesentation.pptx
+│   │   ├── zwischenpraesentation_bauen.py  erzeugt praesentationen/02_zwischenpraesentation.pptx
+│   │   ├── abschlusspraesentation_bauen.py erzeugt praesentationen/03_abschlusspraesentation.pptx
+│   │   └── folienbau.py          Bausteine für die Folien (Vorlage, Diagramme, Animationen)
 │   └── demo/
-│       └── app.py                Demonstrator für Architektur A (Gradio)
+│       ├── webapp.py             Demonstrator als Web-App (startet src/demo/webapp.py)
+│       └── app.py                ältere Gradio-Fassung des Demonstrators
 ├── multitask_ergebnisse/      Ergebnisse von Colab (JSON, Logs, Plots; ohne Gewichte)
 ├── configs/
 │   ├── multitask.yaml         Konfiguration Architektur A

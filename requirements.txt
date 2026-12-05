@@ -20,3 +20,8 @@ aiohttp>=3.9.0
 mapbox-vector-tile>=2.0.0
 pytest
 gradio>=5
+# Demonstrator als Web-App (scripts/demo/webapp.py) und ihre Tests
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+httpx>=0.27
