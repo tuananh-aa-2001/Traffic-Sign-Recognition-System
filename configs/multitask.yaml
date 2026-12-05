@@ -11,6 +11,7 @@ data:
   ungepruefte_trainingsausschnitte: true   # ungeprüfte Trainingsausschnitte mit Mapillary-Vorschlag nutzen
   real_anteil: 0.3                # Anteil echter Ausschnitte je Batch (Übersampling, da viel weniger als Synset)
   pfeil_faktor: 1.0               # echte Ausschnitte mit Pfeil-Zusatzzeichen x-mal so oft ziehen (1 = aus)
+  selten_faktor: 1.0              # echte Ausschnitte mit seltenem Zusatzzeichen x-mal so oft ziehen (1 = aus)
   epoch_bilder: 30000             # Bilder pro Epoche (Synset hat 84.400; eine Epoche = Stichprobe)
 
 model:

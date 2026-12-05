@@ -40,6 +40,9 @@ from src.models.multitask import MaskedMultiTaskLoss, MultiTaskResNet
 from src.training.zusatz_metriken import zusatz_kennzahlen
 
 PFEIL_IDX = [MODELL_KLASSEN.index(k) for k in ("Pfeil links", "Pfeil rechts", "Pfeile beidseitig")]
+# Zusatzzeichen mit sehr wenigen echten Trainingsbildern (gezielt nachgeladen, siehe docs/bericht.md, Abschnitt 3.4)
+SELTEN_IDX = [MODELL_KLASSEN.index(k) for k in ("Abschleppen", "Bei Nässe", "Straßenbahn", "Umweltzone frei",
+                                                "Text (Anlieger frei u. a.)", "Zeitangabe")]
 
 
 def set_seed(seed):
@@ -155,13 +158,17 @@ def train_loader(sets, cfg, smoke):
     if len(parts) == 2:
         n_syn, n_real = len(parts[0]), len(parts[1])
         a = d["real_anteil"]
-        # echte Ausschnitte mit Pfeil-Zusatzzeichen pfeil_faktor-mal so oft ziehen; Anteil echt bleibt a
-        pf = d.get("pfeil_faktor") or 1.0
-        pfeil = [bool(item[3][PFEIL_IDX].any()) for item in parts[1].items]
-        roh = np.array([pf if p else 1.0 for p in pfeil])
+        # echte Ausschnitte mit Pfeil- bzw. seltenem Zusatzzeichen pfeil_faktor- bzw. selten_faktor-mal so oft
+        # ziehen (bei beidem der größere Faktor); der Anteil echter Ausschnitte bleibt a
+        pf, sf = d.get("pfeil_faktor") or 1.0, d.get("selten_faktor") or 1.0
+        pfeil = np.array([bool(item[3][PFEIL_IDX].any()) for item in parts[1].items])
+        selten = np.array([bool(item[3][SELTEN_IDX].any()) for item in parts[1].items])
+        roh = np.maximum(np.where(pfeil, pf, 1.0), np.where(selten, sf, 1.0))
         weights = [(1 - a) / n_syn] * n_syn + list(a * roh / roh.sum())
         if pf != 1.0:
-            print(f"Pfeil-Oversampling x{pf}: {sum(pfeil)} von {n_real} echten Ausschnitten")
+            print(f"Pfeil-Oversampling x{pf}: {pfeil.sum()} von {n_real} echten Ausschnitten")
+        if sf != 1.0:
+            print(f"Selten-Oversampling x{sf}: {selten.sum()} von {n_real} echten Ausschnitten")
     else:
         weights = [1.0] * len(concat)
     n = 6 * t["batch_size"] if smoke else d["epoch_bilder"]
@@ -193,6 +200,8 @@ def main(args):
         cfg["seed"] = args.seed
     if args.pfeil_faktor is not None:
         cfg["data"]["pfeil_faktor"] = args.pfeil_faktor
+    if args.selten_faktor is not None:
+        cfg["data"]["selten_faktor"] = args.selten_faktor
     if args.echte_je_klasse is not None:
         cfg["data"]["echte_je_klasse"] = args.echte_je_klasse
     if args.ausgabe:
@@ -263,7 +272,8 @@ def main(args):
     state = torch.load(ckpt_path, map_location=device)
     model.load_state_dict(state["model"])
     ergebnis = {"epoche": state["epoche"], "echte_je_klasse": cfg["data"].get("echte_je_klasse"),
-                "max_keins": cfg["data"].get("max_keins"), "pfeil_faktor": cfg["data"].get("pfeil_faktor"), "seed": cfg["seed"],
+                "max_keins": cfg["data"].get("max_keins"), "pfeil_faktor": cfg["data"].get("pfeil_faktor"),
+                "selten_faktor": cfg["data"].get("selten_faktor"), "seed": cfg["seed"],
                 "n_echt_train": len(sets["real_train"]),
                 "echt_test": evaluate(model, eval_loader(sets["real_test"], cfg, args.smoke), device, max_eval, sets["trainierbar"])
                 if len(sets["real_test"]) else {},
@@ -289,6 +299,8 @@ if __name__ == "__main__":
                    help="höchstens N echte Trainingsausschnitte ohne Zusatzzeichen (gegen Übergewicht von 'keins')")
     p.add_argument("--pfeil-faktor", type=float, default=None,
                    help="echte Ausschnitte mit Pfeil-Zusatzzeichen so viel häufiger ziehen (1 = aus)")
+    p.add_argument("--selten-faktor", type=float, default=None,
+                   help="echte Ausschnitte mit seltenem Zusatzzeichen (SELTEN_IDX) so viel häufiger ziehen (1 = aus)")
     p.add_argument("--seed", type=int, default=None, help="überschreibt den Seed aus der Config")
     p.add_argument("--ausgabe", default=None, help="Ergebnisordner (Checkpoint landet darin)")
     main(p.parse_args())
