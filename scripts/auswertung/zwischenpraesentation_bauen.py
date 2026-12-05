@@ -181,7 +181,7 @@ def stil(chart):
 
 
 # Standardabweichung über 3 Seeds (nur 25, 50, 150; übrige Stufen ein Lauf -> 0)
-STD = [(0.025, 0.005, 0, 0.007, 0), (0.026, 0.008, 0, 0.010, 0)]
+STD = [(0.013, 0.007, 0, 0.004, 0), (0.011, 0.009, 0, 0.005, 0)]   # multitask_ergebnisse/e4_pfeile*, drei Seeds
 
 
 def fehlerbalken(ser, werte):
@@ -241,20 +241,22 @@ quelle(s, "Zielgruppe gezählt bei Schildern, deren Zusatzzeichen sie ändert. "
           "Quellen: [2] Mapillary · [3] K. He et al., IEEE CVPR 2016")
 
 # 3) Lernkurve
-s = neue_folie("Antwort: ab etwa 50 echten Bildern",
-    "Das ist die Antwort auf die Forschungsfrage. Ich trainiere dasselbe Modell mit höchstens 0, 25, 50, 100, 150 "
-    "oder allen echten Bildern je Zusatzzeichen. Ohne echte Bilder geht gar nichts: Synset allein kennt die "
-    "Zusatzzeichen nicht. Von 25 auf 50 steigt die Zielgruppe von 89 auf 94 Prozent, danach kommt kaum noch etwas "
-    "dazu. 25, 50 und 150 habe ich mit drei Seeds wiederholt: ab 50 schwanken die Werte um weniger als einen Punkt. "
+s = neue_folie("Antwort: ab etwa 100 echten Bildern",
+    "Das ist die Antwort auf die Forschungsfrage. Ich trainiere dasselbe Modell wie Modell A, also mit fünfmal so "
+    "oft gezogenen Pfeilbildern, mit höchstens 25, 50, 100, 150 oder allen echten Bildern je Zusatzzeichen. Ohne "
+    "echte Bilder geht gar nichts: Synset allein kennt die Zusatzzeichen nicht. Von 25 auf 50 steigt die Zielgruppe "
+    "von 87 auf 92 Prozent, bis 100 auf 94 Prozent, danach kommt nichts mehr dazu. 25, 50 und 150 habe ich mit drei "
+    "Seeds wiederholt: Die Werte schwanken um höchstens gut einen Punkt, die Sprünge bis 100 sind also größer als "
+    "der Zufall. Die Stufe 100 ist allerdings nur ein Lauf. "
     "„Alle“ liegt etwas tiefer: Diese Stufen laufen nur 8 Epochen, und bei „alle“ ist über die Hälfte der echten "
     "Bilder ohne Zusatzzeichen. Jede Epoche zeigt dann weniger Zusatzzeichen-Beispiele. Mit 15 Epochen verschwindet "
     "der Effekt: Modell A mit allen Bildern und A mit höchstens 300 Bildern ohne Zusatz liegen gleichauf.")
 cd = CategoryChartData()
 cd.categories = ["25", "50", "100", "150", "alle"]
-cd.add_series("Zielgruppe richtig", (0.893, 0.937, 0.945, 0.951, 0.923))
-cd.add_series("Zusatzzeichen exakt", (0.814, 0.859, 0.871, 0.871, 0.836))
+cd.add_series("Zielgruppe richtig", (0.874, 0.918, 0.941, 0.942, 0.923))
+cd.add_series("Zusatzzeichen exakt", (0.803, 0.847, 0.859, 0.867, 0.836))
 t = text(s, L, 1350000, B, 500000, "Ohne echte Bilder erkennt das Netz kein Zusatzzeichen. "
-     "Ab 50 Bildern je Zusatzzeichen kommt kaum noch etwas dazu.")
+     "Bis 50 Bildern je Zusatzzeichen kommt das meiste dazu, ab 100 nichts mehr.")
 gf = s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, Emu(L), Emu(1900000), Emu(B), Emu(4100000), cd)
 ANIM.append((s, [[gf], [t]]))
 ch = gf.chart
@@ -277,8 +279,8 @@ for i, ser in enumerate(ch.plots[0].series):
     ser.data_labels.show_value = True
     fehlerbalken(ser, STD[i])
 pl = ch.plots[0]
-quelle(s, "Fehlerbalken: Standardabweichung über drei Seeds (25, 50, 150 Bilder), übrige Stufen ein Lauf. "
-          "Zielgruppe gezählt bei Schildern, deren Zusatzzeichen sie ändert. Achse beginnt bei 75 %.")
+quelle(s, "Mit Pfeil-Oversampling wie Modell A. Fehlerbalken: Std. über drei Seeds (25, 50, 150), sonst ein Lauf. "
+          "Zielgruppe nur bei Schildern, deren Zusatzzeichen sie ändert. Achse ab 75 %.")
 
 # 4) Klassenanalyse
 s = neue_folie("Warum Makro-F1 nur 0,64 ist",
@@ -331,7 +333,7 @@ s = neue_folie("Risiken und was daraus geworden ist",
 tab = tabelle(s, [("Risiko", "Was ich getan habe", "Ergebnis"),
             ("Hauptschild fehlt bei Mapillary", "592 Ausschnitte nachgelabelt", "620 statt 490 Testbilder mit Label"),
             ("Zu viele Bilder ohne Zusatzzeichen", "Höchstens 300 davon im Training", "Kein messbarer Gewinn"),
-            ("Lernkurve aus nur einem Lauf", "25, 50 und 150 Bilder mit drei Seeds", "Ab 50 Bildern unter einem Punkt Streuung"),
+            ("Lernkurve aus nur einem Lauf", "25, 50 und 150 Bilder mit drei Seeds", "Streuung höchstens gut ein Punkt"),
             ("Pfeile werden übersehen", "Eigene Schwelle je Klasse, dann Pfeilbilder häufiger gezogen",
              "Schwelle half nicht, so werden 16 statt 9 von 25 erkannt"),
             ("Seltene Klassen ohne echte Bilder", "Gezielt Mapillary-Fotos nachgeladen und geprüft",
@@ -341,13 +343,13 @@ ANIM.append((s, [[tab]]))
 
 # 6) Nächste Schritte
 s = neue_folie("Bis zum Abschluss",
-    "Bis Weihnachten rechne ich die Lernkurve mit dem Pfeil-Oversampling neu und sichere das Pfeil-Ergebnis mit "
+    "Bis Weihnachten sichere ich die Stufe 100 der Lernkurve und Modell A mit "
     "weiteren Seeds ab. Anfang Januar ordne ich Architektur B als Vergleich ein, sie liegt beim exakten Zusatz bei "
     "46 statt 86 Prozent. Mitte Januar folgen Bericht und Vorführung des Demonstrators, der für ein "
     "Foto Regel, Zielgruppe und Grad-CAM ausgibt.")
 zeilen = []
 for k, (wann, was) in enumerate([
-        ("bis Weihnachten", "Lernkurve mit Pfeil-Oversampling neu rechnen, Pfeil-Ergebnis mit weiteren Seeds absichern"),
+        ("bis Weihnachten", "Stufe 100 der Lernkurve und Modell A mit weiteren Seeds absichern"),
         ("Anfang Januar", "Architektur B (U-Net, zweistufig) als Vergleich zu A einordnen"),
         ("Mitte Januar", "Bericht schreiben, Demonstrator für die Vorführung vorbereiten"),
         ("19./26.01.2027", "Abschluss")]):
