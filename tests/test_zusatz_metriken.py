@@ -12,6 +12,15 @@ def run(pred, true, gefahr=None):
     return zusatz_kennzahlen(np.array(pred), np.array(true), gefahr or [False] * len(true), K)
 
 
+def test_mehrfach_nur_bilder_mit_mindestens_zwei_zeichen():
+    # Bild 1: zwei Zeichen, nur eins erkannt; Bild 2: zwei Zeichen, beide erkannt; Bild 3: ein Zeichen (zählt nicht)
+    r = run([[1, 0, 0], [1, 1, 0], [0, 0, 1]], [[1, 0, 1], [1, 1, 0], [0, 0, 1]])
+    assert r["n_mehrfach"] == 2
+    assert r["mehrfach_exakt"] == 0.5
+    assert r["mehrfach_einzel_erkannt"] == 0.75
+    assert run([[1, 0, 0]], [[1, 0, 0]])["mehrfach_exakt"] is None
+
+
 def test_alles_richtig():
     r = run([[1, 0, 0], [0, 0, 0]], [[1, 0, 0], [0, 0, 0]])
     assert r["zusatz_exakt"] == 1.0

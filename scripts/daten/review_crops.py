@@ -48,7 +48,7 @@ from src.data.crop_records import (LABELS, REVIEW, class_of, load_locations, loa
 REVIEW_HEADER = ["crop", "split", "region", "hauptschild", "hauptschild_falsch",
                  "zusatz_klassen", "zusatz_synset", "status", "zeit"]
 
-TASTEN = "123456789abcdefgijklmnoprst"       # ohne h, q, x, z
+TASTEN = "123456789abcdefgijklmnoprstu"      # ohne h, q, x, z
 assert len(TASTEN) == len(KLASSEN)
 
 

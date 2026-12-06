@@ -41,6 +41,9 @@ KLASSEN = [
     ("Bei Nässe", ["complementary--when-wet--g1"]),
     ("Zeitangabe", ["complementary--time-restrictions--g3", "complementary--working-days--g1"]),
     ("Abschleppen", ["complementary--tow-away-zone--g1"]),
+    # Mapillary "bike-route" ist auf deutschen Fotos 1000-32 (Radverkehr kreuzt von links und rechts) oder
+    # 1000-33 (Radverkehr in beide Richtungen, unter Einbahnstraße), geprüft an 11 Ausschnitten am 05.12.2026
+    ("Radverkehr beide Richtungen", ["complementary--bike-route--g1", "complementary--bike-route--g3"]),
     ("andere", []),
     ("keins", []),
 ]

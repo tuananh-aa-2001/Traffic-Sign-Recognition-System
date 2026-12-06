@@ -58,6 +58,7 @@ ZUSATZ_REGELN = {
     "Zeitangabe":                 ("bedingung", "nur zu den angegebenen Zeiten", "1040-30/1042-3x", "wahrscheinlich"),
     # kein amtliches Zusatzzeichen (fehlt in der Bildtafel), sondern ein Hinweisschild
     "Abschleppen":                ("hinweis", "verbotswidrig abgestellte Fahrzeuge werden abgeschleppt", "nicht amtlich", "sicher"),
+    "Radverkehr beide Richtungen": ("hinweis", "Radverkehr kreuzt bzw. kommt aus beiden Richtungen", "1000-32/1000-33", "sicher"),
     "andere":                     ("unklar", "unbekanntes Zusatzzeichen", "", "unsicher"),
 }
 

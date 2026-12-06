@@ -28,6 +28,7 @@ def zusatz_kennzahlen(pred, true, gefahr, klassen, trainierbar=None):
             n_rel += 1
             c_rel += ok
     tp, fp, fn = (pred * true).sum(0), (pred * (1 - true)).sum(0), ((1 - pred) * true).sum(0)
+    mehrfach = true.sum(1) >= 2                                    # mehrere Zusatzschilder untereinander
     f1 = np.where(tp + fp + fn > 0, 2 * tp / np.maximum(2 * tp + fp + fn, 1), np.nan)
     support = tp + fn
     return {"zusatz_exakt": float((pred == true).all(axis=1).mean()), "n_zusatz": n,
@@ -41,4 +42,9 @@ def zusatz_kennzahlen(pred, true, gefahr, klassen, trainierbar=None):
             "zusatz_macro_f1_trainierbar": (float(np.nanmean(f1[maske])) if (maske := (support > 0) & np.array(
                 [k in trainierbar for k in klassen])).any() else None) if trainierbar is not None else None,
             "zusatz_f1_je_klasse": {klassen[i]: {"f1": round(float(f1[i]), 3), "anzahl": int(support[i])}
-                                    for i in range(len(klassen)) if support[i] > 0}}
+                                    for i in range(len(klassen)) if support[i] > 0},
+            # Bilder mit mindestens zwei Zusatzzeichen: alle exakt, und Anteil der darin erkannten Einzelzeichen
+            "n_mehrfach": int(mehrfach.sum()),
+            "mehrfach_exakt": float((pred[mehrfach] == true[mehrfach]).all(axis=1).mean()) if mehrfach.any() else None,
+            "mehrfach_einzel_erkannt": (float((pred[mehrfach] * true[mehrfach]).sum() / true[mehrfach].sum())
+                                        if mehrfach.any() else None)}

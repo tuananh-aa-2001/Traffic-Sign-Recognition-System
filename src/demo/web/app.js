@@ -183,7 +183,7 @@ function markiereBeispiel(knopf, text = null) {
 }
 
 async function ladeBeispiele() {
-  const liste = await (await fetch("/api/beispiele")).json();
+  const liste = await (await fetch("/api/beispiele", { cache: "no-store" })).json();   // bei jedem Laden neu gezogen
   $("beispiele").replaceChildren(...liste.map((b) => {
     const knopf = element("button");
     knopf.title = b.label;

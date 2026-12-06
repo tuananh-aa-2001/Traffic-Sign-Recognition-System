@@ -345,7 +345,8 @@ s = f.neue_folie("Fazit und Grenzen",
     "Zur Forschungsfrage: Ab etwa 100 echten Bildern je Zusatzzeichen leitet das Modell die Zielgruppe in rund 94 "
     "Prozent der Fälle richtig ab, mit 50 Bildern kommt man schon auf 92 Prozent. Das Hauptschild lernt es aus "
     "synthetischen Bildern. Die Grenzen: Seltene Klassen haben nur ein bis neun Testbilder, Modell A ist ein "
-    "einzelner Lauf, und das Training nutzt Mapillary-Labels, die ich nur zum Teil geprüft habe. Getestet ist nur "
+    "einzelner Lauf, und das Training nutzt Mapillary-Labels, die ich nur zum Teil geprüft habe. Hängen mehrere "
+    "Zusatzschilder untereinander, findet das Modell meist nur eins: keins der 19 Testbilder ist exakt. Getestet ist nur "
     "in Nordrhein-Westfalen. Als Nächstes würde ich seltene Klassen stärker gewichten und Schilder direkt im "
     "ganzen Foto finden, statt mit Ausschnitten zu arbeiten.")
 w = (B - 300000) // 2
@@ -357,6 +358,7 @@ k2 = f.karte(s, L + w + 300000, 1400000, w, 4400000, "Grenzen",
              ["Seltene Klassen: ein bis neun Testbilder.",
               "Modell A und Stufe 100 der Lernkurve: je ein Lauf.",
               "Training mit ungeprüften Mapillary-Labels.",
+              "Mehrere Zusatzschilder untereinander: 0 von 19 exakt.",
               "Abschleppen, Text und Zeitangabe noch nicht erkannt; Test nur in NRW."], 20)
 f.anim.append((s, [k1, k2]))
 fazit = s

@@ -1,4 +1,5 @@
 import os
+import random
 
 import cv2
 import numpy as np
@@ -7,7 +8,7 @@ import torch
 from fastapi.testclient import TestClient
 
 from src.demo.vorhersage import Demonstrator
-from src.demo.webapp import baue_app
+from src.demo.webapp import baue_app, ziehe_beispiele
 from src.models.multitask import MultiTaskResNet
 
 
@@ -21,7 +22,7 @@ def client(tmp_path):
                 "haupt_klassen": haupt, "zusatz_klassen": zusatz}, pfad)
     beispiel = os.path.join(tmp_path, "beispiel.jpg")
     cv2.imwrite(beispiel, np.full((90, 50, 3), 128, np.uint8))
-    return TestClient(baue_app(Demonstrator(pfad), [(beispiel, "Parken + Rad frei")]))
+    return TestClient(baue_app(Demonstrator(pfad), [(beispiel, "Parken + Rad frei", "Rad frei")]))
 
 
 def png(h=90, w=50):
@@ -55,6 +56,15 @@ def test_info_und_beispiele(client):
     assert liste == [{"nr": 0, "url": "/api/beispiele/0", "label": "Parken + Rad frei"}]
     assert client.get("/api/beispiele/0").status_code == 200
     assert client.get("/api/beispiele/5").status_code == 404
+
+
+def test_ziehe_beispiele_zufaellig_und_vielfaeltig():
+    pool = [(f"{k}{i}.jpg", f"{k}{i}", k) for k in "ABCD" for i in range(10)]
+    auswahl = ziehe_beispiele(pool, 4, random.Random(1))
+    assert len(auswahl) == 4 and len(set(auswahl)) == 4
+    assert {pool[i][2] for i in auswahl} == set("ABCD")            # je Klasse eins, solange n reicht
+    assert ziehe_beispiele(pool, 4, random.Random(2)) != auswahl  # anderer Zufall, andere Bilder
+    assert len(ziehe_beispiele(pool[:3], 16)) == 3                  # nie mehr als der Pool hat
 
 
 def test_startseite_und_statische_dateien(client):

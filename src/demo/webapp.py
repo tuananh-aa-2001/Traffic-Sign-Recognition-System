@@ -4,7 +4,7 @@ Web-App des Demonstrators: FastAPI-Backend um Demonstrator (src/demo/vorhersage.
 
 API:
   GET  /api/info                  Modell (Epoche, Anzahl Klassen)
-  GET  /api/beispiele             echte Testausschnitte für die Beispielleiste
+  GET  /api/beispiele             bei jedem Aufruf neu gezogene echte Testausschnitte für die Beispielleiste
   GET  /api/beispiele/{nr}        Bild eines Beispiels
   POST /api/erkennen              Formular: bild (Datei), gradcam (bool) -> Erkennung, Regel, Grad-CAM als PNG
 
@@ -13,6 +13,7 @@ Gestartet wird sie mit scripts/demo/webapp.py.
 
 import base64
 import os
+import random
 import threading
 
 import cv2
@@ -52,8 +53,25 @@ def antwort(e: dict) -> dict:
             "unsicher": e["haupt"][0][1] < SICHER or any(p >= KNAPP for _, p in e["zusatz_knapp"])}
 
 
-def baue_app(demo, beispiele=()) -> FastAPI:
-    """demo: Demonstrator; beispiele: Liste von (Pfad, Beschriftung) echter Testausschnitte."""
+def ziehe_beispiele(pool, n, rng=random):
+    """Zufällige Auswahl für die Beispielleiste: reihum je ein zufälliges Bild pro Zusatzzeichen, damit viele
+    verschiedene Klassen vorkommen, in zufälliger Reihenfolge. pool: Liste (Pfad, Beschriftung, Klasse).
+    Gibt die Indizes in pool zurück."""
+    je_klasse = {}
+    for i, (_, _, klasse) in enumerate(pool):
+        je_klasse.setdefault(klasse, []).append(i)
+    stapel = [rng.sample(idx, len(idx)) for idx in je_klasse.values()]
+    rng.shuffle(stapel)
+    auswahl = []
+    while len(auswahl) < n and any(stapel):
+        auswahl += [s.pop() for s in stapel if s][:n - len(auswahl)]
+    rng.shuffle(auswahl)
+    return auswahl
+
+
+def baue_app(demo, beispiele=(), n_beispiele=16) -> FastAPI:
+    """demo: Demonstrator; beispiele: Pool echter Testausschnitte als (Pfad, Beschriftung, Klasse), aus dem
+    /api/beispiele bei jedem Aufruf n_beispiele zieht."""
     app = FastAPI(title="Schildkombinationen", docs_url=None, redoc_url=None)
     sperre = threading.Lock()            # Grad-CAM nutzt Gradienten am gemeinsamen Modell
     beispiele = list(beispiele)
@@ -64,7 +82,8 @@ def baue_app(demo, beispiele=()) -> FastAPI:
 
     @app.get("/api/beispiele")
     def beispiel_liste():
-        return [{"nr": i, "url": f"/api/beispiele/{i}", "label": label} for i, (_, label) in enumerate(beispiele)]
+        return [{"nr": i, "url": f"/api/beispiele/{i}", "label": beispiele[i][1]}
+                for i in ziehe_beispiele(beispiele, n_beispiele)]
 
     @app.get("/api/beispiele/{nr}")
     def beispiel_bild(nr: int):

@@ -1,0 +1,53 @@
+# Abschlusspräsentation: Ablauf, Zeitplan und Live-Demo
+
+Gehört zu `praesentationen/03_abschlusspraesentation.pptx` (gebaut mit `scripts/auswertung/abschlusspraesentation_bauen.py`). Die Sprechernotizen stehen in der Präsentation selbst.
+
+## Zeitplan (20 Minuten)
+
+Geschätzt aus den Sprechernotizen bei 120 Wörtern pro Minute, plus Zeit für Klicks und die Demo.
+
+| Folien | Inhalt | Minuten | bis |
+|---|---|---|---|
+| 1–3 | Titel, Problem, Forschungsfrage | 2,0 | 2:00 |
+| 4–6 | Verwandte Arbeiten, Daten, Labels | 2,5 | 4:30 |
+| 7–8 | Modell A, Training | 1,5 | 6:00 |
+| 9–11 | Ergebnis, Beispiele, E1 | 2,0 | 8:00 |
+| 12 | E4: Antwort auf die Forschungsfrage | 1,5 | 9:30 |
+| 13–14 | Analyse je Klasse, was geholfen hat | 1,5 | 11:00 |
+| 15 | Demonstrator, **Live-Demo** | 5,0 | 16:00 |
+| 16 | Fazit und Grenzen | 1,0 | 17:00 |
+| 17–18 | Quellen, Dank | 0,5 | 17:30 |
+
+Puffer: 2,5 Minuten. Wird es bei der Generalprobe zu lang, zuerst Folie 10 (Beispiele) streichen, dann Folie 4 (Verwandte Arbeiten) kürzen. Folie 12 nicht kürzen, sie beantwortet die Forschungsfrage.
+
+## Live-Demo (Folie 15, etwa 5 Minuten)
+
+Vorher starten, nicht erst während des Vortrags:
+
+```powershell
+.\venv\Scripts\python scripts/demo/webapp.py      # öffnet http://127.0.0.1:8000
+```
+
+Fotos in `praesentationen/demo_fotos/` (ganze Straßenfotos aus dem echten Testsatz, Mapillary, CC BY-SA 4.0; nicht im Repo). Jeweils „Foto wählen“, den Schildmast mit der Maus umrahmen, „Erkennen“.
+
+| Nr. | Foto | Was zu sehen ist | Was ich sage |
+|---|---|---|---|
+| 1 | `1_ueberholverbot_lkw.jpg` | Überholverbot + LKW, Bus, Anhänger → gilt nur für LKW über 3,5 t, Bus, PKW mit Anhänger | Ein ganzes Foto, ich wähle nur den Mast. Die Regel kommt aus der StVO-Tabelle, nicht aus dem Netz. |
+| 2 | `2_bei_naesse.jpg` | Schleudergefahr + Bei Nässe (95 %) → Bedingung „nur bei Nässe“ | Diese Klasse hatte anfangs kein einziges echtes Bild; erkannt wird sie erst seit dem gezielten Nachladen. |
+| 3 | `3_parken_schwerbehinderte.jpg` | Parken + Schwerbehinderte → gilt nur für Schwerbehinderte mit Parkausweis | Grad-CAM einblenden: Die Karte zeigt, welche Bildbereiche die stärkste Zusatzzeichen-Vorhersage tragen. |
+| 4 | `4_abschleppen_fehler.jpg` | Halteverbot + Abschleppen, erkannt als „PKW frei“ → falsche Regel | Ehrlicher Fehlerfall: Das Piktogramm zeigt ein Auto, Abschleppen hat zu wenige Bilder. Genau das steht unter Grenzen. |
+
+Stand 05.12.2026 mit Modell A `multitask_selten`. Nach einem neuen Modell A die Tabelle prüfen, vor allem Foto 4.
+
+Falls etwas nicht klappt: In der Beispielleiste der App liegen 16 echte Testausschnitte, ein Klick erkennt sofort. Fällt die App ganz aus, Folie 15 zeigt dasselbe Beispiel wie Foto 1 als Bild.
+
+## Checkliste Vortragsrechner
+
+- [ ] Repo auf dem Stand von master, `venv` installiert (`pip install -r requirements.txt`)
+- [ ] `models/multitask/modell.pth` vorhanden (nicht im Repo, aus `multitask_ergebnisse/<Modell A>/modell.pth` kopieren)
+- [ ] `praesentationen/demo_fotos/` vorhanden
+- [ ] Web-App einmal gestartet und alle vier Fotos durchprobiert (die erste Erkennung dauert etwas länger)
+- [ ] App läuft ohne Internet; WLAN testweise aus
+- [ ] Browser-Zoom so, dass Foto und Ergebnis nebeneinander passen (bei Beamer mit 1280 Pixel Breite etwa 90 %)
+- [ ] Präsentation im Referentenmodus, Animationen per Klick
+- [ ] Generalprobe mit Stoppuhr: Ziel 17–18 Minuten
