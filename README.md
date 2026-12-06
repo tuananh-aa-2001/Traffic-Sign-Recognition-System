@@ -12,20 +12,20 @@ Ein Verkehrszeichen gilt oft nur zusammen mit seinem Zusatzzeichen: „Überholv
 
 ---
 
-## Stand (26.11.2026)
+## Stand (06.12.2026)
+
+Ausführlich im Projektbericht [`docs/bericht.md`](docs/bericht.md).
 
 | Baustein | Stand |
 |---|---|
 | GTSRB-Baseline (ResNet-18, 43 Klassen) | fertig: 99,36 % auf dem GTSRB-Testset, 17 ms je Schild auf der Laptop-CPU ([Details](docs/gtsrb_baseline.md)) |
-| Synset-Stichprobe | fertig: Zusatzschild in 170 von 170 Bildern unten abgeschnitten (siehe [Daten](#daten)) |
-| Echte Fotos (Mapillary) | 3.353 Ausschnitte Training, 656 Validierung, 651 Test (Aachen/Eifel/Köln, von Hand geprüft); 558 fehlende Hauptschilder nachgelabelt (Test: 620 statt 490 mit Label) |
-| Architektur A | trainiert auf Colab (15 Epochen, T4): Zielgruppe korrekt 94,6 % auf dem echten Test ([Ergebnisse](#ergebnisse)) |
-| E1 (Synset gegen GTSRB) | fertig: Synset-Modell verliert auf GTSRB 6,5 Pp., GTSRB-Modell auf Synset 13 Pp. ([Ergebnisse](#ergebnisse)) |
-| E4 Lernkurve | fertig, mit 3 Seeds bestätigt: ab etwa 50 echten Bildern je Zusatzzeichen flacht die Kurve ab (Zielgruppe korrekt 93,7 ± 0,5 %) ([Ergebnisse](#ergebnisse)) |
+| Echte Fotos (Mapillary) | 3.921 Ausschnitte Training, 717 Validierung, 651 Test (Aachen/Eifel/Köln, alle von Hand geprüft); seltene Zusatzzeichen gezielt nachgeladen |
+| Modell A (`multitask_selten`) | Zielgruppe richtig 94,5 %, Zusatzzeichen Makro-F1 0,64 auf dem echten Test ([Ergebnisse](#ergebnisse)) |
+| E1 (Synset gegen GTSRB) | fertig: Synset-Modell verliert auf GTSRB 6,5 Pp., GTSRB-Modell auf Synset 13 Pp. |
+| E4 Lernkurve | fertig (3 Seeds): ab etwa 100 echten Bildern je Zusatzzeichen ist die Kurve flach, Zielgruppe richtig rund 94 % |
 | Demonstrator | Web-App (FastAPI + eigene Oberfläche) mit Regel, Zielgruppe und Grad-CAM, [Abschnitt 8](#8-demonstrator) |
-| A mit nachgelabelten Hauptschildern | vorbereitet (Colab-Abschnitt 7 → `multitask_v2`), wartet auf freie GPU |
-| Zwischenpräsentation (15.12.) | Entwurf: `praesentationen/02_zwischenpraesentation.pptx` |
-| Architektur B (U-Net, zweistufig) | optional (Ausblick); trainiert, auf dem echten Test deutlich schwächer als A |
+| Nächster Lauf | neue Klasse „Radverkehr beide Richtungen“, Oversampling für seltene Klassen und gestapelte Zusatzschilder (Colab 7b/7c), Stufe 100 der Lernkurve mit 3 Seeds (9b) |
+| Präsentationen | Zwischenpräsentation 15.12.2026 (`praesentationen/02_…`), Entwurf Abschlusspräsentation (`praesentationen/03_…`) |
 
 ---
 
@@ -48,12 +48,12 @@ Fotos, Ausschnitte und vorbereitete Synset-Daten liegen nicht im Repo (Größe, 
 
 ---
 
-## Architektur A: ein Netz, drei Köpfe
+## Modell A: ein Netz, drei Köpfe
 
 ```
 Bild 128×128 ──► ResNet-18 (ImageNet) ──┬─► Hauptschild      209 Klassen, Softmax        ◄ Synset (+ echte, wenn zuordenbar)
                                         ├─► Zusatz vorhanden? 1 Logit, Sigmoid            ◄ Synset + echte
-                                        └─► Zusatzzeichen     26 Klassen, Multi-Label     ◄ echte Ausschnitte
+                                        └─► Zusatzzeichen     27 Klassen, Multi-Label     ◄ echte Ausschnitte
                                                                       │
                                                                       ▼
                                                   Regel + Zielgruppe (Tabelle nach StVO)
@@ -67,9 +67,8 @@ $$L = \lambda_1 L_\text{haupt} + \lambda_2\, m_\text{da} L_\text{da} + \lambda_3
 - Zusatz-Kopf als Multi-Label (gestapelte Zusatzschilder), Focal Loss gegen seltene Klassen.
 - Je Batch ca. 30 % echte Ausschnitte, damit sie neben 84.400 Synset-Bildern nicht untergehen.
 - Augmentierung ohne Spiegeln (Pfeile und Richtungen würden falsch).
-- Klassenliste des Zusatz-Kopfs: [`src/data/zusatz_klassen.py`](src/data/zusatz_klassen.py), vorläufig 26 Klassen, wird nach der Deutschland-Suche anhand der Häufigkeiten festgelegt.
-
-**Architektur B** (optional, Ausblick): U-Net auf den Synset-Klassenkarten trennt Hauptschild, andere Schilder und Mast; aus der Karte entstehen Boxen, jedes Zusatzschild wird einzeln klassifiziert (`scripts/training/train_zweistufig.py`, Code und Probelauf fertig).
+- Klassenliste des Zusatz-Kopfs: [`src/data/zusatz_klassen.py`](src/data/zusatz_klassen.py), 27 Klassen (26 Zusatzzeichen und „andere“).
+- Echte Ausschnitte mit Pfeilen, seltenen Zusatzzeichen oder mehreren Zusatzschildern werden öfter gezogen (`--pfeil-faktor`, `--selten-faktor`, `--mehrfach-faktor`).
 
 ---
 
@@ -81,7 +80,7 @@ $$L = \lambda_1 L_\text{haupt} + \lambda_2\, m_\text{da} L_\text{da} + \lambda_3
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m pytest -q tests          # 18 Tests
+python -m pytest -q tests          # 25 Tests
 ```
 
 Alle Befehle mit dem Python aus `venv` ausführen; dem System-Python fehlen OpenCV und TensorBoard.
@@ -110,6 +109,7 @@ Nutzt die Schild-Umrisse von Mapillary: Hauptschild plus die Zusatzzeichen direk
 python scripts/daten/review_crops.py --split test        # zuerst der Testsatz
 python scripts/daten/review_crops.py                     # dann die Trainingsausschnitte
 python scripts/daten/review_crops.py --statistik         # Zählung je Klasse und Split
+python scripts/daten/review_crops.py --split train --klassen "Bei Nässe"   # nur Ausschnitte mit diesem Vorschlag
 python scripts/daten/hauptschild_nachlabeln.py          # Hauptschild für Mapillary "unbekannt" nachtragen (138 Test, 420 Training)
 ```
 
@@ -124,19 +124,19 @@ python scripts/daten/prepare_synset.py --split train      # liest 7,4 GB, besser
 
 Liest die Parquet-Datei Zeilengruppe für Zeilengruppe (auch direkt von Hugging Face) und speichert die Bilder als 128×128-Array in `data/synset/`.
 
-### 5. Architektur A trainieren
+### 5. Modell A trainieren
 
 ```powershell
 python scripts/training/train_multitask.py --smoke           # Probelauf auf der CPU (ca. 20 s)
 ```
 
-Das eigentliche Training läuft auf Google Colab: [`notebooks/train_multitask_colab.ipynb`](notebooks/train_multitask_colab.ipynb). Vorher `python scripts/daten/pack_colab_data.py` ausführen und `data/colab_daten.zip` nach `MyDrive/dlacv_gtsrb/` hochladen. Ergebnis: `results/multitask/ergebnis.json` (Kennzahlen je Kopf, F1 je Zusatzzeichen).
+Das eigentliche Training läuft auf Google Colab: [`notebooks/train_multitask_colab.ipynb`](notebooks/train_multitask_colab.ipynb). Vorher `python scripts/daten/pack_colab_data.py` ausführen und `data/colab_daten.zip` nach `MyDrive/dlacv_gtsrb/` hochladen. Ergebnis: `results/multitask/ergebnis.json` (Kennzahlen je Kopf, F1 je Zusatzzeichen, gestapelte Zusatzschilder).
 
 ### 6. Experiment E1
 
 ```powershell
 python scripts/auswertung/experiment_e1.py --smoke             # Probelauf auf der CPU
-python scripts/auswertung/experiment_e1.py                     # auf Colab: Abschnitt 9 im Notebook
+python scripts/auswertung/experiment_e1.py                     # auf Colab (früherer Notebook-Stand)
 ```
 
 Trainiert die GTSRB-Architektur (ResNet-18, 48×48) auf den 43 Synset-Klassen, die den GTSRB-Klassen entsprechen (Label 0–42, Namen geprüft), und vergleicht mit dem GTSRB-Modell in einer 2×2-Tabelle (trainiert auf Synset/GTSRB × getestet auf Synset/GTSRB). Ergebnis: `results/e1/ergebnis.json`.
@@ -147,10 +147,10 @@ Trainiert die GTSRB-Architektur (ResNet-18, 48×48) auf den 43 Synset-Klassen, d
 
 ```bash
 python scripts/auswertung/experiment_e4.py --smoke                                          # Probelauf
-python scripts/auswertung/experiment_e4.py --config configs/colab_multitask.yaml --ziel results/e4   # auf Colab: Abschnitt 10b
+python scripts/auswertung/experiment_e4.py --config configs/colab_multitask.yaml --ziel results/e4   # auf Colab: Abschnitt 9
 ```
 
-Trainiert A je Stufe neu mit höchstens 0 / 25 / 50 / 100 / 150 / allen echten Trainingsausschnitten je Zusatzzeichen („keins“ zählt als Klasse; 418 / 743 / 1.340 / 1.571 / 3.353 Ausschnitte), 8 Epochen je Stufe. Ergebnis: `results/e4/lernkurve.json` und `lernkurve.png`. Mit `--seed N --stufen 25 50 150 --ziel …_seedN` werden Stufen mit anderem Seed wiederholt (Colab-Abschnitt 10d).
+Trainiert A je Stufe neu mit höchstens 0 / 25 / 50 / 100 / 150 / allen echten Trainingsausschnitten je Zusatzzeichen („keins“ zählt als Klasse; 508 / 865 / 1.497 / 1.730 / 3.921 Ausschnitte), 8 Epochen je Stufe, mit Pfeil-Oversampling. Ergebnis: `results/e4/lernkurve.json` und `lernkurve.png`. Mit `--seed N --stufen 25 50 150 --ziel …_seedN` werden Stufen mit anderem Seed wiederholt (Colab-Abschnitte 9 und 9b).
 
 ### 8. Demonstrator
 
@@ -173,28 +173,23 @@ Umfang am 20.11.2026 gekürzt: Kern sind E1 und E4, E4 beantwortet die Forschung
 | E2 | A auf der Synset-Validierung | Accuracy je Kopf | Kern (fällt beim Training mit ab) |
 | E4 | Lernkurve: 0 / 25 / 50 / 100 / 150 echte Bilder je Zusatzzeichen | Zusatz exakt, Zielgruppe korrekt (Test) | Kern |
 | E7 | Laufzeit von A als ONNX auf der Laptop-CPU | ms je Schild | ein Messwert |
-| E3 | A gegen B auf dem echten Testsatz | wie E4 | optional |
 | E5, E6 | Bedingungen; Kombinations-Prior, Focal Loss gegen Kreuzentropie | – | gestrichen |
 
 ## Ergebnisse
 
 Rohdaten: [`multitask_ergebnisse/`](multitask_ergebnisse/) (JSON, Logs, Verlaufskurven; Gewichte nicht im Repo).
 
-**Architektur A**, echter Test (Aachen, Eifel, Köln; n = 651, bestes Modell aus Epoche 14):
+**Modell A** (`multitask_selten`, mit Pfeil-Oversampling und nachgeladenen seltenen Klassen), echter Test (Aachen, Eifel, Köln), bestes Modell aus Epoche 12 von 15:
 
-| Kopf / Metrik | Wert |
+| Kennzahl | Wert |
 |---|---|
-| Hauptschild, Accuracy | 98,8 % |
-| Zusatzzeichen vorhanden, Accuracy | 99,5 % |
-| Zusatzzeichen exakt | 87,3 % |
-| Zusatz Micro-/Macro-F1 | 0,91 / 0,56 |
-| Zielgruppe korrekt (relevant, n = 560) | 94,6 % |
+| Hauptschild richtig (n = 620) | 98,2 % |
+| Zusatzschild vorhanden richtig (n = 651) | 99,7 % |
+| alle Zusatzzeichen exakt (n = 651) | 86,2 % |
+| Zielgruppe richtig (n = 560) | 94,5 % |
+| Zusatzzeichen Micro-/Makro-F1 | 0,91 / 0,64 |
 
-Häufige Zusatzzeichen (Rad frei, LKW/Bus/Anhänger, PKW, Schwerbehinderte) erreichen F1 ≥ 0,94; seltene (Straßenbahn, Umweltzone, Text, Bei Nässe, Zeitangabe, Abschleppen; je 1–7 Testbeispiele) F1 = 0. Auf den echten Validierungsregionen mit vielen seltenen Zielgruppen liegt „Zielgruppe korrekt“ nur bei 0,70; das motiviert E4.
-
-Der niedrige Makro-F1 liegt an Klassen ohne echte Trainingsbilder: Text, Bei Nässe, Zeitangabe und Abschleppen haben keins, Straßenbahn und Umweltzone frei nur 5–7 (Synset liefert keine Zusatzzeichen-Labels). Ohne die vier Klassen ohne Trainingsbilder liegt Makro-F1 bei etwa 0,70; neue Läufe schreiben dafür `zusatz_macro_f1_trainierbar`. Die Klassenliste bleibt trotzdem: Zusammenlegen würde die Zielgruppen-Wahrheit verfälschen.
-
-Gegenprobe „keins“ begrenzen (A mit höchstens 300 Ausschnitten ohne Zusatzzeichen, 15 Epochen): Zusatz exakt 88,2 %, Zielgruppe 95,2 %, Makro-F1 0,57, also +0,6 bis +1,4 Punkte und damit im Bereich der Seed-Schwankung. Die volle Trainingsmenge bleibt.
+Häufige Zusatzzeichen (LKW/Bus/Anhänger, PKW, Rad frei, Schwerbehinderte) erreichen F1 ≥ 0,97. Gezieltes Nachladen seltener Zusatzzeichen hob den Makro-F1 von 0,54 auf 0,64 („Bei Nässe“ von 0 auf 1,0); „Abschleppen“ wird weiter mit „PKW frei“ verwechselt. Mehrere Zusatzschilder untereinander sind die größte Schwäche: 0 von 19 exakt, 11 von 38 Einzelzeichen erkannt. Eigene Schwellen je Klasse haben geschadet, eine Begrenzung der Ausschnitte ohne Zusatzzeichen nichts gebracht (Bericht, Abschnitt 5.6).
 
 **E1**, ResNet-18 (48×48) auf den 43 gemeinsamen Klassen, Accuracy (Makro-F1):
 
@@ -205,30 +200,22 @@ Gegenprobe „keins“ begrenzen (A mit höchstens 300 Ausschnitten ohne Zusatzz
 
 Synthetisches Training überträgt sich besser auf echte Bilder (−6,5 Pp.) als echtes auf synthetische (−13,0 Pp.). Größter Abfall Synset → GTSRB: Fußgänger (−46 Pp.), Ende Überholverbot 3,5 t (−29 Pp.); GTSRB → Synset vor allem Gefahrzeichen: Fußgänger (−33 Pp.), Radfahrer kreuzen (−32 Pp.), Doppelkurve (−28 Pp.).
 
-**E4 Lernkurve** (Forschungsfrage), A je Stufe neu trainiert (8 Epochen), echter Test (n = 651):
+**E4 Lernkurve** (Forschungsfrage), A je Stufe neu trainiert (8 Epochen, Pfeil-Oversampling), echter Test (n = 651), Mittelwert ± Standardabweichung über 3 Seeds:
 
-| echte Bilder je Zusatzzeichen | Ausschnitte | Zusatz exakt | Zielgruppe korrekt | Zusatz Makro-F1 | Hauptschild |
-|---|---|---|---|---|---|
-| 0 (nur Synset) | 0 | 0,0 % | 0,0 % | 0,08 | 50,0 % |
-| 25 | 418 | 79,1 % | 86,8 % | 0,56 | 93,7 % |
-| 50 | 743 | 84,9 % | 93,4 % | 0,56 | 94,5 % |
-| 100 | 1.340 | 87,1 % | 94,5 % | 0,56 | 94,1 % |
-| 150 | 1.571 | **88,2 %** | **95,9 %** | 0,57 | 95,7 % |
-| alle (unbegrenzt) | 3.353 | 83,6 % | 92,3 % | 0,49 | 97,1 % |
+| höchstens echte Bilder je Zusatzzeichen | Ausschnitte | Zusatz exakt | Zielgruppe richtig | Makro-F1 |
+|---|---|---|---|---|
+| 0 (nur Synset) | 0 | 0,0 % | 0,0 % | 0,08 |
+| 25 | 508 | 80,3 ± 1,1 % | 87,4 ± 1,3 % | 0,62 |
+| 50 | 865 | 84,7 ± 0,9 % | 91,8 ± 0,7 % | 0,70 |
+| 100 | 1.497 | 85,9 % | 94,1 % | 0,65 |
+| 150 | 1.730 | 86,7 ± 0,5 % | 94,2 ± 0,4 % | 0,67 |
+| alle | 3.921 | 83,6 % | 92,3 % | 0,55 |
 
-Antwort auf die Forschungsfrage: Synset allein erkennt keine Zusatzzeichen auf echten Fotos (das Zusatzschild ist in Synset abgeschnitten) und nur die Hälfte der Hauptschilder. Schon 25 echte Bilder je Zusatzzeichen heben „Zielgruppe korrekt“ auf 87 %, ab etwa 50 flacht die Kurve ab (93–96 %). Die Stufe „alle“ liegt bei 8 Epochen unter 150: Über die Hälfte der echten Ausschnitte ist „keins“, der Zusatz-Kopf sieht je Epoche weniger Zusatzzeichen. Mit 15 Epochen verschwindet der Unterschied (siehe Gegenprobe oben); das Übergewicht bremst also das Lernen, begrenzt aber nicht das Ergebnis. Der Makro-F1 bleibt auf allen Stufen bei etwa 0,56, weil seltene Klassen auch mit Begrenzung kaum Beispiele haben.
+Stufen 0, 100 und „alle“ je ein Lauf (Stufe 100 mit 3 Seeds folgt).
 
-Wiederholung mit 3 Seeds (Colab-Abschnitt 10d; Mittelwert ± Standardabweichung):
+![Lernkurve E4](docs/bilder/lernkurve.png)
 
-| echte Bilder je Zusatzzeichen | Zusatz exakt | Zielgruppe korrekt | Zusatz Makro-F1 |
-|---|---|---|---|
-| 25 | 81,4 ± 2,6 % | 89,3 ± 2,5 % | 0,548 |
-| 50 | 85,9 ± 0,8 % | 93,7 ± 0,5 % | 0,572 |
-| 150 | 87,1 ± 1,0 % | 95,1 ± 0,7 % | 0,555 |
-
-Von 25 auf 50 steigen die Werte um 4–5 Punkte und die Streuung fällt unter einen Punkt; von 50 auf 150 kommen nur noch 1,2–1,4 Punkte dazu.
-
-**Architektur B** (optional): U-Net mIoU 0,89 auf Synset, Klassifikator 89 % auf echten Einzelschildern, als Pipeline auf dem echten Test aber nur Zusatz exakt 46 %, Zielgruppe 49 % (Fehler beim Übergang Maske → Boxen auf echten Fotos).
+**Antwort auf die Forschungsfrage:** Synset allein erkennt kein Zusatzzeichen auf echten Fotos, weil das Zusatzschild dort abgeschnitten ist. Schon 25 echte Bilder je Zusatzzeichen heben „Zielgruppe richtig“ auf 87 %, 50 auf rund 92 %, ab etwa 100 ist die Kurve mit rund 94 % flach. Die Seed-Streuung liegt bei höchstens 1,3 Punkten. Die Stufe „alle“ liegt bei 8 Epochen unter 150, weil über die Hälfte der echten Ausschnitte kein Zusatzzeichen hat; mit 15 Epochen verschwindet der Unterschied.
 
 ---
 
@@ -241,11 +228,11 @@ Von 25 auf 50 steigen die Werte um 4–5 Punkte und die Streuung fällt unter ei
 │   │   ├── crop_signs.py         Schildkombinationen aus Gesamtfotos ausschneiden
 │   │   ├── review_crops.py       Prüfwerkzeug für die Ausschnitte
 │   │   ├── hauptschild_nachlabeln.py  Hauptschild für Ausschnitte ohne Mapillary-Hauptschild
+│   │   ├── hauptschild_auto.py   dasselbe automatisch mit Modell A (Schwelle geeicht)
 │   │   ├── prepare_synset.py     Synset Signset Germany vorbereiten
 │   │   └── pack_colab_data.py    echte Daten für Colab verpacken
 │   ├── training/
-│   │   ├── train_multitask.py    Architektur A trainieren und auswerten
-│   │   ├── train_zweistufig.py   Architektur B (Ausblick)
+│   │   ├── train_multitask.py    Modell A trainieren und auswerten
 │   │   └── train_gtsrb.py        GTSRB-Baseline: Training
 │   ├── auswertung/
 │   │   ├── experiment_e1.py      E1: Synset gegen GTSRB beim Hauptschild
@@ -255,13 +242,14 @@ Von 25 auf 50 steigen die Werte um 4–5 Punkte und die Streuung fällt unter ei
 │   │   ├── demo_video.py         Live-Demo der GTSRB-Baseline (Video/Webcam)
 │   │   ├── zwischenpraesentation_bauen.py  erzeugt praesentationen/02_zwischenpraesentation.pptx
 │   │   ├── abschlusspraesentation_bauen.py erzeugt praesentationen/03_abschlusspraesentation.pptx
+│   │   ├── berichtsbilder.py     Abbildungen für docs/bericht.md
 │   │   └── folienbau.py          Bausteine für die Folien (Vorlage, Diagramme, Animationen)
 │   └── demo/
 │       ├── webapp.py             Demonstrator als Web-App (startet src/demo/webapp.py)
 │       └── app.py                ältere Gradio-Fassung des Demonstrators
 ├── multitask_ergebnisse/      Ergebnisse von Colab (JSON, Logs, Plots; ohne Gewichte)
 ├── configs/
-│   ├── multitask.yaml         Konfiguration Architektur A
+│   ├── multitask.yaml         Konfiguration Modell A
 │   ├── synset_klassen.json    Synset-Klassennamen (von prepare_synset.py)
 │   └── gtsrb.yaml             Konfiguration GTSRB-Baseline
 ├── src/
@@ -275,15 +263,17 @@ Von 25 auf 50 steigen die Werte um 4–5 Punkte und die Streuung fällt unter ei
 │   │   └── resnet_gtsrb.py    GTSRB-Baseline
 │   ├── training/              Trainer und Metriken der Baseline; zusatz_metriken.py für Zusatzzeichen und Zielgruppe
 │   ├── demo/
-│   │   └── vorhersage.py      Vorhersage, Regel und Grad-CAM für den Demonstrator
+│   │   ├── vorhersage.py      Vorhersage, Regel und Grad-CAM für den Demonstrator
+│   │   ├── webapp.py          FastAPI-Backend der Web-App
+│   │   └── web/               Oberfläche (HTML, CSS, JS; offline)
 │   └── utils/
 │       └── zielgruppen.py     Zielgruppen-Tabelle nach StVO, Regel als Text
-├── tests/                     Unit-Tests (Metriken, Zielgruppen, Demonstrator)
+├── tests/                     Unit-Tests (Metriken, Zielgruppen, Demonstrator, Web-App)
 ├── notebooks/
 │   ├── train_multitask_colab.ipynb
 │   └── train_gtsrb_colab.ipynb
 ├── praesentationen/           Präsentationen (.pptx)
-└── docs/                      Dokumentation der GTSRB-Baseline (Anleitung, Ergebnisse, Code-Überblick)
+└── docs/                      Projektbericht (bericht.md) und Dokumentation der GTSRB-Baseline
 ```
 
 Nur lokal (in `.gitignore`): `real_world_mapillary/`, `crops/`, `data/`, `models/`, `results/`, `kurs/`, `mapillary_token.txt`.
@@ -294,8 +284,7 @@ Nur lokal (in `.gitignore`): `real_world_mapillary/`, `crops/`, `data/`, `models
 
 1. A. Sielemann, L. Loercher, M.-L. Schumacher, S. Wolf, M. Roschani, J. Ziehn und J. Beyerer, „Synset Signset Germany: A synthetic dataset for German traffic sign recognition,“ in *Proc. IEEE ITSC*, 2024, S. 3383–3390, doi: 10.1109/ITSC58415.2024.10920175.
 2. J. Stallkamp, M. Schlipsing, J. Salmen und C. Igel, „Man vs. computer: Benchmarking machine learning algorithms for traffic sign recognition,“ *Neural Networks*, Bd. 32, S. 323–332, 2012, doi: 10.1016/j.neunet.2012.02.016.
-3. O. Ronneberger, P. Fischer und T. Brox, „U-Net: Convolutional networks for biomedical image segmentation,“ in *Proc. MICCAI*, LNCS, Springer, 2015, S. 234–241, doi: 10.1007/978-3-319-24574-4_28.
-4. K. He, X. Zhang, S. Ren und J. Sun, „Deep residual learning for image recognition,“ in *Proc. IEEE CVPR*, 2016, S. 770–778, doi: 10.1109/CVPR.2016.90.
-5. T.-Y. Lin, P. Goyal, R. Girshick, K. He und P. Dollár, „Focal loss for dense object detection,“ in *Proc. IEEE ICCV*, 2017, S. 2999–3007, doi: 10.1109/ICCV.2017.324.
-6. R. R. Selvaraju et al., „Grad-CAM: Visual explanations from deep networks via gradient-based localization,“ in *Proc. IEEE ICCV*, 2017, S. 618–626, doi: 10.1109/ICCV.2017.74.
-7. Mapillary, Straßenfotos verschiedener Nutzer (Urheber je Bild in `real_world_mapillary/labels.csv`), Lizenz CC BY-SA 4.0, https://www.mapillary.com. Zugriff: 18.11.2026.
+3. K. He, X. Zhang, S. Ren und J. Sun, „Deep residual learning for image recognition,“ in *Proc. IEEE CVPR*, 2016, S. 770–778, doi: 10.1109/CVPR.2016.90.
+4. T.-Y. Lin, P. Goyal, R. Girshick, K. He und P. Dollár, „Focal loss for dense object detection,“ in *Proc. IEEE ICCV*, 2017, S. 2999–3007, doi: 10.1109/ICCV.2017.324.
+5. R. R. Selvaraju et al., „Grad-CAM: Visual explanations from deep networks via gradient-based localization,“ in *Proc. IEEE ICCV*, 2017, S. 618–626, doi: 10.1109/ICCV.2017.74.
+6. Mapillary, Straßenfotos verschiedener Nutzer (Urheber je Bild in `real_world_mapillary/labels.csv`), Lizenz CC BY-SA 4.0, https://www.mapillary.com. Zugriff: 18.11.2026.
