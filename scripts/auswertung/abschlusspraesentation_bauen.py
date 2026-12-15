@@ -32,8 +32,8 @@ A = {"haupt": "98,2 %", "da": "99,7 %", "exakt": "86,2 %", "zielgruppe": "94,5 %
 E1 = {"synset": (0.924, 0.989), "gtsrb": (0.994, 0.863)}      # (GTSRB-Test, Synset-Val)
 # E4 mit Pfeil-Oversampling: multitask_ergebnisse/e4_pfeile*, Mittel über drei Seeds bei 25, 50, 150
 E4_STUFEN = ["25", "50", "100", "150", "alle"]
-E4 = {"Zielgruppe richtig": ((0.874, 0.918, 0.941, 0.942, 0.923), (0.013, 0.007, 0, 0.004, 0)),
-      "Zusatzzeichen exakt": ((0.803, 0.847, 0.859, 0.867, 0.836), (0.011, 0.009, 0, 0.005, 0))}
+E4 = {"Zielgruppe richtig": ((0.874, 0.918, 0.946, 0.942, 0.923), (0.013, 0.007, 0.004, 0.004, 0)),
+      "Zusatzzeichen exakt": ((0.803, 0.847, 0.878, 0.867, 0.836), (0.011, 0.009, 0.017, 0.005, 0))}
 # F1 je Klasse (multitask_selten) und echte Trainingsausschnitte der Klasse außerhalb des Tests
 F1 = [("Abschleppen", 23, 0.0), ("Bei Nässe", 77, 1.0), ("Zeitangabe", 3, 0.0), ("Text (Anlieger frei)", 5, 0.0),
       ("Straßenbahn", 32, 0.5), ("Umweltzone frei", 31, 0.0), ("andere", 30, 0.0), ("Pfeil links", 38, 0.73),
@@ -136,13 +136,13 @@ daten = s
 # ---------------------------------------------------------------- Labels
 s = f.neue_folie("Labels prüfen und seltene Klassen nachladen",
     "Die Labels von Mapillary reichen nicht. Alle 651 Testausschnitte habe ich von Hand geprüft und 14 korrigiert. "
-    "Bei 592 Ausschnitten kannte Mapillary das Hauptschild nicht, die habe ich nachgelabelt, die letzten 34 mit einem "
-    "Vorschlag von Modell A, den ich am Bild geprüft habe. Sechs Zusatzzeichen hatten kaum echte Bilder. Dafür habe "
+    "Bei 592 Ausschnitten kannte Mapillary das Hauptschild nicht, die sind KI-gestützt nachgelabelt: 558 hat der "
+    "KI-Assistent Claude auf Kontaktbögen bestimmt, die letzten 34 hat Modell A vorgeschlagen. Sechs Zusatzzeichen hatten kaum echte Bilder. Dafür habe "
     "ich gezielt nach Fotos gesucht und rund 600 neue Ausschnitte erzeugt. Bei Nässe hat jetzt 77 Bilder statt "
     "keinem. Text und Zeitangabe sind in Deutschland auf Mapillary selten markiert; da kamen nur drei bis fünf zusammen.")
 t = f.text(s, L, 1450000, 5200000, 4300000,
            ["Alle 651 Testausschnitte von Hand geprüft, 14 korrigiert.",
-            "592 fehlende Hauptschilder nachgelabelt: 620 statt 490 Testbilder mit Label.",
+            "592 fehlende Hauptschilder gelabelt, 558 vom KI-Assistenten Claude, 34 von Modell A: 620 statt 490 Testbilder mit Label.",
             "Für sechs seltene Zusatzzeichen gezielt rund 600 Ausschnitte nachgeladen und geprüft."], 18)
 tab = f.tabelle(s, [("Zusatzzeichen", "echte Bilder vorher", "nachher"),
                     ("Bei Nässe", "0", "77"), ("Straßenbahn", "5", "32"), ("Umweltzone frei", "7", "31"),
@@ -238,8 +238,8 @@ e1 = s
 s = f.neue_folie("Antwort: ab etwa 100 echten Bildern",
     "Das ist die Antwort auf die Forschungsfrage. Ich trainiere dasselbe Modell wie Modell A mit höchstens 25, 50, "
     "100, 150 oder allen echten Bildern je Zusatzzeichen. Ohne echte Bilder geht gar nichts. Von 25 auf 50 steigt die "
-    "Zielgruppe von 87 auf 92 Prozent, bis 100 auf 94 Prozent, danach kommt nichts mehr dazu. 25, 50 und 150 habe "
-    "ich mit drei Seeds wiederholt: Die Werte schwanken um höchstens gut einen Punkt, die Sprünge bis 100 sind also "
+    "Zielgruppe von 87 auf 92 Prozent, bis 100 auf 94 Prozent, danach kommt nichts mehr dazu. Alle Stufen außer "
+    "„alle“ habe ich mit drei Seeds wiederholt: Die Zielgruppe schwankt um höchstens gut einen Punkt, die Sprünge bis 100 sind also "
     "größer als der Zufall. „Alle“ liegt etwas tiefer, weil diese Läufe nur 8 Epochen haben und bei „alle“ über die "
     "Hälfte der Bilder kein Zusatzzeichen hat.")
 cd = CategoryChartData()
@@ -270,7 +270,7 @@ for i, (ser, (_, std)) in enumerate(zip(ch.plots[0].series, E4.values())):
     ser.data_labels.show_value = True
     fehlerbalken(ser, std)
 f.anim.append((s, [[gf], [t]]))
-f.quelle(s, "Mit Pfeil-Oversampling wie Modell A, 8 Epochen. Fehlerbalken: Std. über drei Seeds (25, 50, 150), sonst "
+f.quelle(s, "Mit Pfeil-Oversampling wie Modell A, 8 Epochen. Fehlerbalken: Std. über drei Seeds, „alle“ "
             "ein Lauf. Zielgruppe nur bei Schildern, deren Zusatzzeichen sie ändert. Achse ab 75 %.")
 e4 = s
 
@@ -347,8 +347,8 @@ s = f.neue_folie("Fazit und Grenzen",
     "synthetischen Bildern. Die Grenzen: Seltene Klassen haben nur ein bis neun Testbilder, Modell A ist ein "
     "einzelner Lauf, und das Training nutzt Mapillary-Labels, die ich nur zum Teil geprüft habe. Hängen mehrere "
     "Zusatzschilder untereinander, findet das Modell meist nur eins: keins der 19 Testbilder ist exakt. Getestet ist nur "
-    "in Nordrhein-Westfalen. Als Nächstes würde ich seltene Klassen stärker gewichten und Schilder direkt im "
-    "ganzen Foto finden, statt mit Ausschnitten zu arbeiten.")
+    "in Nordrhein-Westfalen. Seltene Bilder einfach öfter zu ziehen hat nicht geholfen. Als Nächstes würde ich mehr echte Bilder seltener "
+    "Klassen sammeln und Schilder direkt im ganzen Foto finden, statt mit Ausschnitten zu arbeiten.")
 w = (B - 300000) // 2
 k1 = f.karte(s, L, 1400000, w, 4400000, "Fazit",
              ["Ab etwa 100 echten Bildern je Zusatzzeichen stimmt die Zielgruppe in rund 94 % der Fälle.",
@@ -356,7 +356,7 @@ k1 = f.karte(s, L, 1400000, w, 4400000, "Fazit",
               "Gezielt nachgeladene echte Fotos helfen am meisten."], 20)
 k2 = f.karte(s, L + w + 300000, 1400000, w, 4400000, "Grenzen",
              ["Seltene Klassen: ein bis neun Testbilder.",
-              "Modell A und Stufe 100 der Lernkurve: je ein Lauf.",
+              "Modell A: ein Lauf; ein Oversampling seltener Klassen half nicht.",
               "Training mit ungeprüften Mapillary-Labels.",
               "Mehrere Zusatzschilder untereinander: 0 von 19 exakt.",
               "Abschleppen, Text und Zeitangabe noch nicht erkannt; Test nur in NRW."], 20)

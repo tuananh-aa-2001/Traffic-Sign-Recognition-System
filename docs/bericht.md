@@ -84,7 +84,7 @@ Eine Zuordnungstabelle (`configs/mapillary_to_synset.csv`) übersetzt 85 Mapilla
 Die Mapillary-Labels sind automatisch erzeugt und nicht immer richtig. Deshalb:
 
 - **Test von Hand geprüft:** Alle 651 Testausschnitte wurden mit `scripts/daten/review_crops.py` einzeln angesehen; 637 Vorschläge waren richtig, 14 wurden korrigiert.
-- **Hauptschilder nachgelabelt:** Bei 592 Ausschnitten kannte Mapillary das Hauptschild nicht, meist weil es keine Mapillary-Klasse dafür gibt. Ohne Label würde der Hauptschild-Kopf diese Bilder ignorieren, und der Test hätte nur 490 statt 620 Bilder mit Hauptschild-Label. 558 davon wurden über Kontaktbögen und mit `scripts/daten/hauptschild_nachlabeln.py` gelabelt. Für die letzten 34 schlug Modell A mit `scripts/daten/hauptschild_auto.py` ein Label vor, das am Bild geprüft wurde. Die Schwelle dieses Werkzeugs wurde an den 138 handgelabelten Testausschnitten geeicht: Ab einer Wahrscheinlichkeit von 0,8 übernimmt es 91 % der Ausschnitte, und 96,8 % davon sind richtig.
+- **Hauptschilder nachgelabelt:** Bei 592 Ausschnitten kannte Mapillary das Hauptschild nicht, meist weil es keine Mapillary-Klasse dafür gibt. Ohne Label würde der Hauptschild-Kopf diese Bilder ignorieren, und der Test hätte nur 490 statt 620 Bilder mit Hauptschild-Label. Diese Labels sind KI-gestützt entstanden, nicht von Hand: 558 bestimmte der KI-Assistent Claude anhand von Kontaktbögen (420 im Training, 138 im Test); eingetragen wurden sie mit `scripts/daten/hauptschild_nachlabeln.py`. Die letzten 34, alle im Training, schlug Modell A mit `scripts/daten/hauptschild_auto.py` vor; der Assistent prüfte sie am Bild. Im Test wurde Modell A bewusst nicht eingesetzt, sonst würde es an seinen eigenen Vorhersagen gemessen. Die Schwelle des Werkzeugs wurde an den 138 vom Assistenten gelabelten Testausschnitten geeicht: Ab einer Wahrscheinlichkeit von 0,8 übernimmt es 91 % der Ausschnitte, und 96,8 % davon stimmen mit diesen Labels überein. Die Hauptschild-Labels im Test sind damit nicht von Hand geprüft; eine Stichprobe von Hand steht noch aus.
 - **Training nur teilweise geprüft:** Im Training nutzt das Modell die Mapillary-Vorschläge auch ungeprüft; 163 der 3.921 Trainingsausschnitte sind von Hand geprüft.
 
 ### 3.4 Seltene Zusatzzeichen gezielt nachladen
@@ -205,22 +205,22 @@ Ein Netz, das nur synthetische Bilder gesehen hat, erkennt 92,4 % der echten GTS
 
 ### 5.4 E4: Lernkurve, die Antwort auf die Forschungsfrage
 
-Modell A wird je Stufe neu trainiert, mit höchstens 25, 50, 100, 150 oder allen echten Trainingsausschnitten je Zusatzzeichen („keins“ zählt dabei als Klasse), sonst gleichen Einstellungen inklusive Pfeil-Oversampling, aber nur 8 Epochen (`scripts/auswertung/experiment_e4.py`). Die Stufen 25, 50 und 150 wurden mit drei Seeds wiederholt.
+Modell A wird je Stufe neu trainiert, mit höchstens 25, 50, 100, 150 oder allen echten Trainingsausschnitten je Zusatzzeichen („keins“ zählt dabei als Klasse), sonst gleichen Einstellungen inklusive Pfeil-Oversampling, aber nur 8 Epochen (`scripts/auswertung/experiment_e4.py`). Die Stufen 25, 50, 100 und 150 wurden mit drei Seeds wiederholt.
 
 | höchstens echte Bilder je Zusatzzeichen | Ausschnitte | Zusatzzeichen exakt | Zielgruppe richtig | Makro-F1 |
 |---|---|---|---|---|
 | 0 (nur Synset)¹ | 0 | 0,0 % | 0,0 % | 0,08 |
 | 25 | 508 | 80,3 ± 1,1 % | 87,4 ± 1,3 % | 0,62 |
 | 50 | 865 | 84,7 ± 0,9 % | 91,8 ± 0,7 % | 0,70 |
-| 100 | 1.497 | 85,9 % | 94,1 % | 0,65 |
+| 100 | 1.497 | 87,8 ± 1,7 % | 94,6 ± 0,4 % | 0,66 |
 | 150 | 1.730 | 86,7 ± 0,5 % | 94,2 ± 0,4 % | 0,67 |
 | alle | 3.921 | 83,6 % | 92,3 % | 0,55 |
 
-*Mittelwert ± Standardabweichung über drei Seeds; Stufen 100 und „alle“ ein Lauf. ¹ Stufe 0 aus dem früheren Lauf ohne Pfeil-Oversampling (ohne echte Bilder gibt es nichts zu übersampeln).*
+*Mittelwert ± Standardabweichung über drei Seeds; Stufe „alle“ ein Lauf. Seeds 1 und 2 der Stufe 100 liefen bereits mit der Klasse „Radverkehr beide Richtungen“ (45 zusätzliche Trainingsbilder, 6 umgelabelte Testbilder). ¹ Stufe 0 aus dem früheren Lauf ohne Pfeil-Oversampling (ohne echte Bilder gibt es nichts zu übersampeln).*
 
 ![Lernkurve E4](bilder/lernkurve.png)
 
-**Antwort auf die Forschungsfrage:** Ohne echte Bilder erkennt das Netz kein einziges Zusatzzeichen, weil das Zusatzschild in Synset abgeschnitten ist. Schon 25 echte Bilder je Zusatzzeichen heben die Zielgruppen-Genauigkeit auf 87 %. Von 25 auf 50 Bilder kommen 4,4 Punkte dazu, von 50 auf 100 weitere 2,3 Punkte, danach nichts mehr (94,1 % bei 100, 94,2 % bei 150). Die Streuung zwischen den Seeds liegt bei höchstens 1,3 Punkten, die Sprünge bis 100 sind also größer als der Zufall. **Ab etwa 100 echten Bildern je Zusatzzeichen lässt sich die Zielgruppe in rund 94 % der Fälle richtig ableiten; mit 50 Bildern sind es bereits rund 92 %.** Einschränkung: Die Stufe 100 beruht auf einem Lauf.
+**Antwort auf die Forschungsfrage:** Ohne echte Bilder erkennt das Netz kein einziges Zusatzzeichen, weil das Zusatzschild in Synset abgeschnitten ist. Schon 25 echte Bilder je Zusatzzeichen heben die Zielgruppen-Genauigkeit auf 87 %. Von 25 auf 50 Bilder kommen 4,4 Punkte dazu, von 50 auf 100 weitere 2,7 Punkte, danach nichts mehr (94,6 % bei 100, 94,2 % bei 150). Die Streuung der Zielgruppe zwischen den Seeds liegt bei höchstens 1,3 Punkten, die Sprünge bis 100 sind also größer als der Zufall. **Ab etwa 100 echten Bildern je Zusatzzeichen lässt sich die Zielgruppe in rund 94 % der Fälle richtig ableiten; mit 50 Bildern sind es bereits rund 92 %.**
 
 Die Stufe „alle“ liegt etwas unter 150. Über die Hälfte aller echten Ausschnitte hat kein Zusatzzeichen, der Zusatz-Kopf sieht je Epoche also weniger Zusatzzeichen-Beispiele. Mit 15 statt 8 Epochen verschwindet der Effekt: Modell A mit allen Bildern und eine Gegenprobe mit höchstens 300 Ausschnitten ohne Zusatzzeichen liegen gleichauf (Abschnitt 5.6). Das Übergewicht bremst also das Lernen, begrenzt aber nicht das Ergebnis.
 
@@ -253,7 +253,7 @@ Eine frühere Lernkurve ohne Pfeil-Oversampling und ohne die nachgeladenen selte
 
 Häufige Zusatzzeichen liegen nahe 1, seltene bei 0. Das gezielte Nachladen (Abschnitt 3.4) hat Makro-F1 von 0,54 auf 0,64 gehoben: „Bei Nässe“ wird jetzt erkannt, „Straßenbahn“ teilweise. „Abschleppen“ erkennt das Netz noch nicht: Alle sieben Testbilder liest es als „PKW frei“ (Wahrscheinlichkeit 0,6–0,8), weil das Piktogramm des Abschleppwagens ein Auto enthält und „PKW frei“ rund fünfmal so viele Trainingsbilder hat. Abschleppen liegt dabei mit 0,2–0,35 knapp darunter. Bei „Bus“ fiel F1 mit den neuen Daten von 0,82 auf 0,66. Mit einem bis neun Testbildern je seltener Klasse sind alle Werte dieser Klassen nur Tendenzen.
 
-**Mehrere Zusatzzeichen untereinander:** Der Zusatz-Kopf ist Multi-Label und kann mehrere Zeichen gleichzeitig ausgeben. Praktisch gelingt das kaum: Von den 19 Testbildern mit zwei oder mehr Zusatzzeichen ist keines exakt richtig, von den 38 Einzelzeichen darin erkennt das Modell 11. Meist findet es nur das häufigere Zeichen, etwa „Länge einer Strecke“ ohne das Textschild darunter. Im Training haben nur 80 von 4.638 echten Ausschnitten (1,7 %) mehrere Zusatzzeichen, und das zweite Zeichen gehört oft zu einer seltenen Klasse. Seit dieser Analyse misst die Auswertung beides eigens (`mehrfach_exakt`, `mehrfach_einzel_erkannt`), und solche Ausschnitte können im Training häufiger gezogen werden (`--mehrfach-faktor`).
+**Mehrere Zusatzzeichen untereinander:** Der Zusatz-Kopf ist Multi-Label und kann mehrere Zeichen gleichzeitig ausgeben. Praktisch gelingt das kaum: Von den 19 Testbildern mit zwei oder mehr Zusatzzeichen ist keines exakt richtig, von den 38 Einzelzeichen darin erkennt das Modell 11. Meist findet es nur das häufigere Zeichen, etwa „Länge einer Strecke“ ohne das Textschild darunter. Im Training haben nur 80 von 4.638 echten Ausschnitten (1,7 %) mehrere Zusatzzeichen, und das zweite Zeichen gehört oft zu einer seltenen Klasse. Seit dieser Analyse misst die Auswertung beides eigens (`mehrfach_exakt`, `mehrfach_einzel_erkannt`), und solche Ausschnitte können im Training häufiger gezogen werden (`--mehrfach-faktor`). Ein Lauf, der sie zusammen mit den seltenen Klassen fünfmal so oft zieht, erkennt 14 statt 11 der 38 Einzelzeichen, aber weiterhin kein Bild exakt, und verliert insgesamt 3,1 Punkte bei der Zielgruppe (Abschnitt 5.6). Häufigeres Ziehen derselben wenigen Bilder ersetzt keine zusätzlichen Beispiele.
 
 **Pfeile:** Eine Verwechslungsmatrix der Pfeil-Klassen (`scripts/auswertung/verwechslung_pfeile.py`) zeigte, dass Pfeile kaum mit anderen Pfeilen verwechselt, sondern übersehen werden: Das Modell sagt „kein Pfeil“. Seit Pfeilbilder fünfmal so oft gezogen werden, erkennt es 16 statt 9 der 25 Pfeile im Test, ohne dass die Gesamtwerte sinken.
 
@@ -264,6 +264,7 @@ Häufige Zusatzzeichen liegen nahe 1, seltene bei 0. Das gezielte Nachladen (Abs
 | fehlende Hauptschilder nachlabeln | 620 statt 490 Testbilder mit Hauptschild-Label | geholfen |
 | seltene Klassen gezielt nachladen | Makro-F1 0,54 → 0,64, Zielgruppe 93,6 → 94,5 % | geholfen |
 | Pfeilbilder 5-mal so oft ziehen | 16 statt 9 von 25 Pfeilen erkannt, exakt unverändert | geholfen |
+| zusätzlich seltene Klassen und mehrere Zusatzschilder 5-mal so oft ziehen | Zielgruppe 94,5 → 91,4 %, Makro-F1 0,64 → 0,61, mehrere Zusatzschilder weiter 0 von 19 exakt | geschadet |
 | eigene Entscheidungsschwelle je Klasse (auf der Validierung gesucht) | Zusatz exakt 86,5 → 71,9 %, Makro-F1 0,56 → 0,55 | geschadet |
 | höchstens 300 Ausschnitte ohne Zusatzzeichen | exakt +0,9, Zielgruppe +0,6 Punkte, im Bereich der Seed-Streuung | nichts gebracht |
 
@@ -292,8 +293,9 @@ Die Vorhersagelogik (`src/demo/vorhersage.py`) ist von der Oberfläche getrennt 
 ## 7 Diskussion und Grenzen
 
 - **Kleine Testmengen bei seltenen Klassen:** Abschleppen, Umweltzone, Text, Zeitangabe, Straßenbahn und Bei Nässe haben im Test ein bis sieben Beispiele. Ihre F1-Werte sind Tendenzen, ein einzelnes Bild ändert sie stark.
-- **Einzelne Läufe:** Modell A und die Stufen 100 und „alle“ der Lernkurve beruhen auf je einem Lauf. Die Seed-Wiederholungen bei 25, 50 und 150 zeigen eine Streuung von höchstens 1,3 Punkten; Unterschiede in dieser Größe zwischen einzelnen Läufen sind nicht belastbar.
+- **Einzelne Läufe:** Modell A und die Stufe „alle“ der Lernkurve beruhen auf je einem Lauf. Die Seed-Wiederholungen der übrigen Stufen zeigen eine Streuung von höchstens 1,3 Punkten bei der Zielgruppe und 1,7 Punkten beim exakten Zusatz; Unterschiede in dieser Größe zwischen einzelnen Läufen sind nicht belastbar.
 - **Ungeprüfte Trainingslabels:** Im Training stammen die meisten Zusatzzeichen-Labels ungeprüft von Mapillary. Fehler darin begrenzen, was das Modell lernen kann; der Test ist dagegen vollständig geprüft.
+- **Hauptschild-Labels im Test:** 138 Hauptschild-Labels im Test hat ein KI-Assistent ergänzt, nicht ein Mensch. Fehler darin würden die Hauptschild-Genauigkeit verfälschen; eine Stichprobe von Hand steht noch aus.
 - **Region:** Getestet wurde nur in Nordrhein-Westfalen. Schilder anderer Bundesländer sind in Training und Validierung enthalten, ein Test dort fehlt.
 - **Mehrere Zusatzschilder:** Gestapelte Zusatzschilder erkennt das Modell fast nie vollständig (0 von 19 Testbildern exakt), weil sie im Training selten sind (Abschnitt 5.5).
 - **Ausschnitte statt ganzer Fotos:** Das Modell erwartet einen Ausschnitt des Schildmasts. Im Demonstrator wählt der Mensch diesen Ausschnitt; eine Detektion im ganzen Foto ist nicht Teil des Projekts.

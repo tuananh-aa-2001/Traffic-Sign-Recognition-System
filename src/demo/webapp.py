@@ -50,7 +50,20 @@ def antwort(e: dict) -> dict:
             "zusatz": paare(e["zusatz"]),
             "zusatz_knapp": paare(e["zusatz_knapp"]),
             "regel": e["regel"],
-            "unsicher": e["haupt"][0][1] < SICHER or any(p >= KNAPP for _, p in e["zusatz_knapp"])}
+            "unsicher": bool(gruende(e)),
+            "gruende": gruende(e)}
+
+
+def gruende(e: dict) -> list:
+    """Warum das Ergebnis als unsicher gilt, als kurze Sätze für die Oberfläche (leer = sicher)."""
+    aus = []
+    name, p = e["haupt"][0]
+    if p < SICHER:
+        aus.append(f"Hauptschild nur zu {round(p * 100)} % sicher ({name}).")
+    knapp = [f"{n} ({round(q * 100)} %)" for n, q in e["zusatz_knapp"] if q >= KNAPP]
+    if knapp:
+        aus.append("Zusatzzeichen knapp unter der Schwelle: " + ", ".join(knapp) + ".")
+    return aus
 
 
 def ziehe_beispiele(pool, n, rng=random):

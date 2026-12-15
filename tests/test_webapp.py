@@ -37,7 +37,7 @@ def test_erkennen_liefert_erkennung_regel_und_gradcam(client):
     assert len(e["haupt"]) == 3 and all(0 <= h["p"] <= 1 for h in e["haupt"])
     assert {"gilt_fuer", "ausgenommen", "nicht_betroffen", "text"} <= e["regel"].keys()
     assert e["gradcam"].startswith("data:image/png;base64,")
-    assert isinstance(e["unsicher"], bool)
+    assert isinstance(e["unsicher"], bool) and e["unsicher"] == bool(e["gruende"])
 
 
 def test_erkennen_ohne_gradcam(client):
@@ -70,3 +70,12 @@ def test_ziehe_beispiele_zufaellig_und_vielfaeltig():
 def test_startseite_und_statische_dateien(client):
     assert "Schildkombinationen" in client.get("/").text
     assert client.get("/static/app.js").status_code == 200
+
+
+def test_gruende_nennen_ursache():
+    from src.demo.webapp import gruende
+    sicher = {"haupt": [("Parken", 0.9)], "zusatz_knapp": [("PKW", 0.2)]}
+    assert gruende(sicher) == []
+    unsicher = {"haupt": [("Parken", 0.3)], "zusatz_knapp": [("PKW", 0.45)]}
+    g = gruende(unsicher)
+    assert len(g) == 2 and "30 %" in g[0] and "PKW (45 %)" in g[1]

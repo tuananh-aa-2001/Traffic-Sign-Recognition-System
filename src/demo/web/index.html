@@ -8,58 +8,82 @@
 </head>
 <body>
   <header>
-    <div>
-      <h1>Kontexterkennung von Schildkombinationen</h1>
-      <p class="unter">Hauptschild und Zusatzzeichen erkennen und ablesen, für wen die Regel gilt</p>
+    <div class="marke">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>Kontexterkennung von Schildkombinationen</h1>
+        <p class="unter">Hauptschild und Zusatzzeichen erkennen – und ablesen, für wen die Regel gilt</p>
+      </div>
     </div>
     <p class="modell" id="modell">Modell A wird geladen …</p>
   </header>
 
   <main>
     <section class="karte eingabe">
-      <div class="kopfzeile">
-        <h2>1 · Foto und Schildmast</h2>
+      <div class="werkzeuge">
         <label class="knopf leise" for="datei">Foto wählen</label>
         <input type="file" id="datei" accept="image/*" hidden>
+        <button class="knopf leise" id="zuruecksetzen" disabled>Ganzes Bild</button>
+        <label class="schalter"><input type="checkbox" id="gradcam" checked> Grad-CAM</label>
+        <button class="knopf haupt" id="erkennen" disabled>Erkennen</button>
       </div>
       <div id="buehne" class="buehne leer">
         <canvas id="leinwand"></canvas>
-        <p id="hinweis">Foto hierher ziehen oder „Foto wählen“.<br>Dann den Schildmast mit der Maus umrahmen.</p>
+        <div id="hinweis">
+          <p class="gross">Foto hierher ziehen</p>
+          <p>oder „Foto wählen“ – dann den Schildmast mit der Maus umrahmen.<br>
+             Schneller: unten ein Beispiel anklicken.</p>
+        </div>
       </div>
-      <div class="steuerung">
-        <label class="schalter"><input type="checkbox" id="gradcam" checked> Grad-CAM zeigen</label>
-        <button class="knopf leise" id="zuruecksetzen" disabled>Ganzes Bild</button>
-        <button class="knopf" id="erkennen" disabled>Erkennen</button>
+      <div class="beispielkopf">
+        <h3>Beispiele aus dem echten Testsatz <span class="klein">Aachen, Eifel, Köln</span></h3>
+        <button class="knopf leise klein-knopf" id="neue-beispiele" title="Andere zufällige Beispiele ziehen">↻ Neue Beispiele</button>
       </div>
-      <h3>Zufällige Beispiele aus dem echten Testsatz (Aachen, Eifel, Köln) <span class="klein">– neu laden für andere</span></h3>
       <div id="beispiele" class="beispiele"></div>
     </section>
 
     <section class="karte ergebnis" id="ergebnis">
-      <h2>2 · Ergebnis</h2>
-      <p class="leerhinweis" id="leerhinweis">Noch nichts erkannt.</p>
-      <div id="inhalt" hidden>
-        <div id="label" class="label" hidden></div>
-        <div id="warnung" class="warnung" hidden>Das Modell ist sich unsicher – Ergebnis mit Vorsicht lesen.</div>
-        <div class="block">
-          <h3>Hauptschild</h3>
-          <div id="haupt"></div>
-        </div>
-        <div class="block">
-          <h3>Zusatzzeichen <span id="vorhanden" class="klein"></span></h3>
-          <div id="zusatz" class="chips"></div>
-          <p id="knapp" class="klein"></p>
-        </div>
-        <div class="block regel">
-          <h3>Regel nach StVO-Tabelle</h3>
-          <p id="regeltext" class="regeltext"></p>
-          <dl id="regel"></dl>
-        </div>
-        <div class="block" id="camblock">
-          <h3>Grad-CAM <span class="klein">– worauf das Netz schaut</span></h3>
-          <img id="cam" alt="Grad-CAM des Ausschnitts">
-        </div>
+      <div id="leer" class="leer-zustand">
+        <ol>
+          <li><b>Foto laden</b> oder ein Beispiel anklicken</li>
+          <li><b>Schildmast umrahmen</b> – Hauptschild mit allen Zusatzschildern</li>
+          <li><b>Erkennen</b> – Kombination, Regel und Grad-CAM erscheinen hier</li>
+        </ol>
+        <p id="fehler" class="warnung" hidden></p>
       </div>
+
+      <div id="inhalt" hidden>
+        <div id="warnung" class="warnung" hidden>Das Modell ist sich unsicher – Ergebnis mit Vorsicht lesen.</div>
+
+        <div class="treffer">
+          <figure><img id="vorschau" alt="Ausschnitt"><figcaption>Ausschnitt</figcaption></figure>
+          <figure id="camblock"><img id="cam" alt="Grad-CAM"><figcaption>Grad-CAM</figcaption></figure>
+          <div class="kombination">
+            <p class="etikett">Hauptschild</p>
+            <p class="hauptname"><span id="hauptname"></span> <span id="hauptp" class="p"></span></p>
+            <p class="etikett">Zusatzzeichen</p>
+            <div id="zusatz" class="chips"></div>
+          </div>
+        </div>
+
+        <div class="regel">
+          <p class="etikett">Regel nach StVO-Tabelle</p>
+          <p id="regeltext" class="regeltext"></p>
+          <div id="regel" class="regelzeilen"></div>
+        </div>
+
+        <div id="label" class="label" hidden></div>
+
+        <details>
+          <summary>Details zur Vorhersage</summary>
+          <h4>Hauptschild, drei wahrscheinlichste Klassen</h4>
+          <div id="haupt"></div>
+          <h4>Zusatzzeichen</h4>
+          <p id="vorhanden" class="klein"></p>
+          <p id="knapp" class="klein"></p>
+        </details>
+      </div>
+      <div id="laedt" class="laedt" hidden><span class="kreisel"></span> Erkenne …</div>
     </section>
   </main>
 

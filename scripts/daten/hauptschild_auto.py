@@ -6,7 +6,7 @@ crops/hauptschild_nachgelabelt.csv angehängt (Spalte zeit mit Vermerk "Modell A
 offen für scripts/daten/hauptschild_nachlabeln.py. Zur Kontrolle entsteht ein Kontaktbogen der übernommenen
 Ausschnitte mit dem vorhergesagten Label.
 
-Die Schwelle wird auf den von Hand gelabelten Testausschnitten geeicht (nie im Training):
+Die Schwelle wird auf den nachgelabelten Testausschnitten geeicht (KI-Assistent per Kontaktbogen, nie im Training):
   python scripts/daten/hauptschild_auto.py --eichen
   python scripts/daten/hauptschild_auto.py --split train --schwelle 0.9
 """
@@ -48,7 +48,7 @@ def eichen(demo):
     done = load_nachgelabelt()
     liste = [r for r in items("test") if done.get(r["crop"], KEINE) != KEINE]
     erg = vorhersagen(demo, liste)
-    print(f"{len(liste)} handgelabelte Testausschnitte (nie im Training)")
+    print(f"{len(liste)} nachgelabelte Testausschnitte (nie im Training)")
     print(f"{'Schwelle':>8} {'übernommen':>11} {'davon richtig':>14}")
     for s in (0.0, 0.5, 0.7, 0.8, 0.9, 0.95, 0.99):
         sel = [(r, h) for r, (h, p) in zip(liste, erg) if p >= s]
@@ -104,7 +104,7 @@ if __name__ == "__main__":
     p.add_argument("--modell", default=os.path.join("models", "multitask", "modell.pth"))
     p.add_argument("--split", choices=["test", "train", "alle"], default="train")
     p.add_argument("--schwelle", type=float, default=0.9)
-    p.add_argument("--eichen", action="store_true", help="Genauigkeit je Schwelle auf handgelabelten Testausschnitten")
+    p.add_argument("--eichen", action="store_true", help="Genauigkeit je Schwelle auf nachgelabelten Testausschnitten")
     p.add_argument("--trocken", action="store_true", help="nur anzeigen, nichts schreiben")
     p.add_argument("--bogen", default=None, help="PNG-Pfad für einen Kontaktbogen der übernommenen Ausschnitte")
     main(p.parse_args())

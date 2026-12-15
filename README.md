@@ -24,7 +24,7 @@ Ausführlich im Projektbericht [`docs/bericht.md`](docs/bericht.md).
 | E1 (Synset gegen GTSRB) | fertig: Synset-Modell verliert auf GTSRB 6,5 Pp., GTSRB-Modell auf Synset 13 Pp. |
 | E4 Lernkurve | fertig (3 Seeds): ab etwa 100 echten Bildern je Zusatzzeichen ist die Kurve flach, Zielgruppe richtig rund 94 % |
 | Demonstrator | Web-App (FastAPI + eigene Oberfläche) mit Regel, Zielgruppe und Grad-CAM, [Abschnitt 8](#8-demonstrator) |
-| Nächster Lauf | neue Klasse „Radverkehr beide Richtungen“, Oversampling für seltene Klassen und gestapelte Zusatzschilder (Colab 7b/7c), Stufe 100 der Lernkurve mit 3 Seeds (9b) |
+| Weitere Läufe | Oversampling seltener Klassen und gestapelter Zusatzschilder (`multitask_selten5`): schlechter (Zielgruppe 91,4 %), Modell A bleibt `multitask_selten`; neue Klasse „Radverkehr beide Richtungen“ im Datensatz |
 | Präsentationen | Zwischenpräsentation 15.12.2026 (`praesentationen/02_…`), Entwurf Abschlusspräsentation (`praesentationen/03_…`) |
 
 ---
@@ -207,11 +207,11 @@ Synthetisches Training überträgt sich besser auf echte Bilder (−6,5 Pp.) als
 | 0 (nur Synset) | 0 | 0,0 % | 0,0 % | 0,08 |
 | 25 | 508 | 80,3 ± 1,1 % | 87,4 ± 1,3 % | 0,62 |
 | 50 | 865 | 84,7 ± 0,9 % | 91,8 ± 0,7 % | 0,70 |
-| 100 | 1.497 | 85,9 % | 94,1 % | 0,65 |
+| 100 | 1.497 | 87,8 ± 1,7 % | 94,6 ± 0,4 % | 0,66 |
 | 150 | 1.730 | 86,7 ± 0,5 % | 94,2 ± 0,4 % | 0,67 |
 | alle | 3.921 | 83,6 % | 92,3 % | 0,55 |
 
-Stufen 0, 100 und „alle“ je ein Lauf (Stufe 100 mit 3 Seeds folgt).
+Stufen 0 und „alle“ je ein Lauf.
 
 ![Lernkurve E4](docs/bilder/lernkurve.png)
 

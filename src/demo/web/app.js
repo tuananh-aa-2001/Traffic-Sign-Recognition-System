@@ -102,24 +102,31 @@ function ausschnitt() {
   return new Promise((ok) => c.toBlob(ok, "image/png"));
 }
 
+let vorschauUrl = null;
+
 async function erkennen() {
   const knopf = $("erkennen");
   knopf.disabled = true;
-  knopf.classList.add("laeuft");
+  $("laedt").hidden = false;
   try {
+    const blob = await ausschnitt();
     const form = new FormData();
-    form.append("bild", await ausschnitt(), "ausschnitt.png");
+    form.append("bild", blob, "ausschnitt.png");
     form.append("gradcam", $("gradcam").checked);
     const res = await fetch("/api/erkennen", { method: "POST", body: form });
     if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+    if (vorschauUrl) URL.revokeObjectURL(vorschauUrl);
+    vorschauUrl = URL.createObjectURL(blob);
+    $("vorschau").src = vorschauUrl;
     zeigeErgebnis(await res.json());
   } catch (fehler) {
-    $("leerhinweis").textContent = `Fehler: ${fehler.message}`;
-    $("leerhinweis").hidden = false;
+    $("fehler").textContent = `Fehler: ${fehler.message}`;
+    $("fehler").hidden = false;
+    $("leer").hidden = false;
     $("inhalt").hidden = true;
   } finally {
     knopf.disabled = false;
-    knopf.classList.remove("laeuft");
+    $("laedt").hidden = true;
   }
 }
 $("erkennen").addEventListener("click", erkennen);
@@ -137,43 +144,57 @@ function balken(eintrag, erst) {
   z.append(element("span", "name", eintrag.name));
   const spur = element("span", "spur");
   const fuell = element("span", "fuell");
-  fuell.style.width = prozent(eintrag.p).replace(" ", "");
+  fuell.style.width = `${(eintrag.p * 100).toFixed(1)}%`;
   spur.append(fuell);
   z.append(spur, element("span", "wert", prozent(eintrag.p)));
   return z;
 }
 
+function pillen(werte, klasse) {
+  if (!werte.length) return element("span", "leer-wert", "–");
+  const box = element("div", "pillen");
+  box.append(...werte.map((w) => element("span", `pille ${klasse}`, w)));
+  return box;
+}
+
 function zeigeErgebnis(e) {
-  $("leerhinweis").hidden = true;
+  $("leer").hidden = true;
+  $("fehler").hidden = true;
   $("inhalt").hidden = false;
   $("warnung").hidden = !e.unsicher;
-  $("label").hidden = !label;
-  if (label) {
-    $("label").replaceChildren(element("b", "", "Label im Testsatz:"), document.createTextNode(label));
+  if (e.unsicher) {
+    $("warnung").replaceChildren(element("b", "", "Unsicheres Ergebnis. "), document.createTextNode(e.gruende.join(" ") +
+      (label ? "" : " Tipp: Rahmen eng um Hauptschild und alle Zusatzschilder ziehen.")));
   }
 
-  $("haupt").replaceChildren(...e.haupt.map((h, i) => balken(h, i === 0)));
-
-  $("vorhanden").textContent = `– Zusatzschild ${e.zusatz_vorhanden >= 0.5 ? "erkannt" : "nicht erkannt"} (${prozent(e.zusatz_vorhanden)})`;
+  $("hauptname").textContent = e.haupt[0].name;
+  $("hauptp").textContent = prozent(e.haupt[0].p);
   const chips = e.zusatz.length
     ? e.zusatz.map((z) => { const c = element("span", "chip", z.name); c.append(element("span", "", prozent(z.p))); return c; })
     : [element("span", "chip keins", "kein Zusatzzeichen")];
   $("zusatz").replaceChildren(...chips);
-  $("knapp").textContent = e.zusatz_knapp.length
-    ? "Knapp unter der Schwelle von 50 %: " + e.zusatz_knapp.map((z) => `${z.name} (${prozent(z.p)})`).join(", ")
-    : "";
 
   const r = e.regel;
   $("regeltext").textContent = r.text;
-  const zeilen = [["gilt für", r.gilt_fuer.join(", "), "gilt"], ["ausgenommen", r.ausgenommen.join(", ") || "–"],
-    ["nicht betroffen", r.nicht_betroffen.join(", ") || "–"]];
-  r.bedingungen.forEach((b) => zeilen.push(["Bedingung", b]));
-  r.hinweise.forEach((h) => zeilen.push(["Hinweis", h]));
-  if (r.unklar.length) zeilen.push(["unklar", r.unklar.join(", ")]);
-  $("regel").replaceChildren(...zeilen.flatMap(([k, v, kl]) => [element("dt", "", k), element("dd", kl || "", v)]));
+  const zeilen = [["gilt für", pillen(r.gilt_fuer, "gilt")],
+                  ["ausgenommen", pillen(r.ausgenommen, "ausgenommen")],
+                  ["nicht betroffen", pillen(r.nicht_betroffen, "nicht")]];
+  r.bedingungen.forEach((b) => zeilen.push(["Bedingung", element("span", "", b)]));
+  r.hinweise.forEach((h) => zeilen.push(["Hinweis", element("span", "", h)]));
+  if (r.unklar.length) zeilen.push(["unklar", element("span", "", r.unklar.join(", "))]);
+  $("regel").replaceChildren(...zeilen.flatMap(([k, inhalt]) => [element("span", "schluessel", k), inhalt]));
 
   $("camblock").hidden = !e.gradcam;
   if (e.gradcam) $("cam").src = e.gradcam;
+
+  $("label").hidden = !label;
+  if (label) $("label").replaceChildren(element("b", "", "Label im Testsatz:"), document.createTextNode(label));
+
+  $("haupt").replaceChildren(...e.haupt.map((h, i) => balken(h, i === 0)));
+  $("vorhanden").textContent = `Zusatzschild ${e.zusatz_vorhanden >= 0.5 ? "erkannt" : "nicht erkannt"} (${prozent(e.zusatz_vorhanden)}); ein Zusatzzeichen zählt ab 50 %.`;
+  $("knapp").textContent = e.zusatz_knapp.length
+    ? "Knapp darunter: " + e.zusatz_knapp.map((z) => `${z.name} (${prozent(z.p)})`).join(", ")
+    : "";
 }
 
 // ---------------------------------------------------------------- Beispiele und Modellinfo
@@ -183,25 +204,34 @@ function markiereBeispiel(knopf, text = null) {
 }
 
 async function ladeBeispiele() {
-  const liste = await (await fetch("/api/beispiele", { cache: "no-store" })).json();   // bei jedem Laden neu gezogen
-  $("beispiele").replaceChildren(...liste.map((b) => {
-    const knopf = element("button");
-    knopf.title = b.label;
-    const img = element("img");
-    img.src = b.url;
-    img.alt = b.label;
-    img.loading = "lazy";
-    knopf.append(img);
-    knopf.addEventListener("click", async () => {
-      markiereBeispiel(knopf, b.label);
-      await ladeFoto(b.url);
-      erkennen();
-    });
-    return knopf;
-  }));
+  const knopf = $("neue-beispiele");
+  knopf.disabled = true;
+  try {
+    const liste = await (await fetch("/api/beispiele", { cache: "no-store" })).json();   // bei jedem Aufruf neu gezogen
+    $("beispiele").replaceChildren(...liste.map((b) => {
+      const k = element("button");
+      k.title = b.label;
+      const img = element("img");
+      img.src = b.url;
+      img.alt = b.label;
+      k.append(img);
+      k.addEventListener("click", async () => {
+        markiereBeispiel(k, b.label);
+        await ladeFoto(b.url);
+        erkennen();
+      });
+      return k;
+    }));
+  } finally {
+    knopf.disabled = false;
+  }
 }
+$("neue-beispiele").addEventListener("click", ladeBeispiele);
 
 fetch("/api/info").then((r) => r.json()).then((i) => {
-  $("modell").textContent = `Modell A · ResNet-18 · bestes Modell aus Epoche ${i.epoche} · ${i.n_haupt} Hauptschilder, ${i.n_zusatz} Zusatzzeichen`;
+  $("modell").textContent = `Modell A · ResNet-18 · Epoche ${i.epoche} · ${i.n_haupt} Hauptschilder · ${i.n_zusatz} Zusatzzeichen`;
 });
-ladeBeispiele();
+ladeBeispiele().then(async () => {
+  const m = location.hash.match(/^#beispiel=(\d+)$/);   // z. B. für Screenshots: Beispiel N direkt erkennen
+  if (m) { await ladeFoto(`/api/beispiele/${m[1]}`); erkennen(); }
+});

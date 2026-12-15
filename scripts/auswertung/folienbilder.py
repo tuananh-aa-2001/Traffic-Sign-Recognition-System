@@ -46,7 +46,11 @@ def beispiel(demo, r, datei):
     ax = fig.add_axes((0, 0, 0.5, 1))
     ax.imshow(letterbox(rgb, 256))
     ax.axis("off")
-    zusatz_modell = [k for k, _ in e["zusatz"]] or ["kein Zusatzzeichen"]
+    zusatz_modell = [k for k, _ in e["zusatz"]]
+    if not zusatz_modell and e["zusatz_vorhanden"] >= 0.5 and e["zusatz_knapp"]:
+        k, p = e["zusatz_knapp"][0]          # Zusatzschild gesehen, aber kein Zeichen über der Schwelle
+        zusatz_modell = ["Zusatzschild erkannt,", f"{k} unsicher ({p * 100:.0f} %)"]
+    zusatz_modell = zusatz_modell or ["kein Zusatzzeichen"]
     zusatz_label = [k for k in r["klassen"] if k != "keins"] or ["kein Zusatzzeichen"]
     haupt_label = lesbar(r["haupt_synset"]) if r["haupt_synset"] else "?"
     for y, kopf, zeilen in ((0.9, "Modell", [e["haupt"][0][0]] + zusatz_modell),
