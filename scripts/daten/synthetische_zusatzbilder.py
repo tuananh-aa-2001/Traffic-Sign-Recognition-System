@@ -16,6 +16,8 @@ import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))  # Projektordner (src/)
 import argparse
 import csv
+import functools
+import json
 import os
 import pathlib
 import re
@@ -29,12 +31,12 @@ import yaml
 from src.data.crop_records import build_records
 
 VORLAGEN = os.path.join("data", "zusatz_vorlagen")
-KLASSEN = {                                   # Klasse -> Vorlagen mit Anteil (geschätzt an echten Trainingsfotos)
-    "Umweltzone frei": {"umweltzone_frei": 1.0},
-    "Pfeil rechts": {"pfeil_rechts_knick": 0.85, "pfeil_rechts": 0.15},
-    "Pfeile beidseitig": {"pfeile_beidseitig": 0.6, "pfeile_senkrecht": 0.4},
+with open(os.path.join("configs", "zusatz_vorlagen.json"), encoding="utf-8") as _f:
+    KLASSEN = json.load(_f)["klassen"]        # Klasse -> {Vorlage: Anteil}, Anteile geschätzt an echten Trainingsfotos
+NUR_UNTER = {                                 # sinnvoll nur unter diesen Hauptschildern
+    "Umweltzone frei": {"BeginnUmweltzone"},  # Mapillary nennt das Umweltzonen-Schild teils "Überholverbot"
+    "Abknickende Vorfahrt": {"Vorfahrtsstrasse", "VorfahrtGewaehren", "Stop"},
 }
-NUR_UNTER = {"Umweltzone frei": {"BeginnUmweltzone"}}   # Mapillary nennt das Umweltzonen-Schild teils "Überholverbot"
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 BREITE = 600                                  # Arbeitsauflösung der Vorlagen
 H = 256                                       # Breite des Hauptschilds beim Zusammensetzen
@@ -48,6 +50,7 @@ def imwrite(pfad, bild, qualitaet=95):
     cv2.imencode(os.path.splitext(pfad)[1], bild, [cv2.IMWRITE_JPEG_QUALITY, qualitaet] if pfad.endswith(".jpg") else [])[1].tofile(pfad)
 
 
+@functools.lru_cache(maxsize=None)
 def vorlage(name):
     """Vorlage als BGRA; die SVG wird beim ersten Mal mit Edge gerendert."""
     svg, png = (os.path.join(VORLAGEN, name + e) for e in (".svg", ".png"))
@@ -104,7 +107,8 @@ class Hauptschilder:
             if np.percentile(hellig, 95) - np.percentile(hellig, 5) < 70 or np.percentile(hellig, 50) > 235:
                 continue                                          # kaum Kontrast oder überbelichtet
             maske = cv2.erode((teile == k).astype(np.uint8), np.ones((2, 2)))[y:y + h, x:x + b] * 255
-            return self.namen[i], bild, maske, flaeche / (b * h) < 0.65     # Dreieck füllt seine Box nur halb
+            return self.namen[i], bild, maske, (flaeche / (b * h) < 0.65                # Dreieck füllt seine Box nur halb
+                                                      and self.namen[i] != "Vorfahrtsstrasse")
 
 
 class Hintergruende:
@@ -161,8 +165,8 @@ def erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit):
     maske = cv2.GaussianBlur(cv2.resize(maske, (H, hh), interpolation=cv2.INTER_LINEAR), (3, 3), 0)
 
     ohne = klasse == "keins"
-    v = vorlage("pfeil_rechts") if ohne else vorlage(str(rng.choice(list(KLASSEN[klasse]), p=list(KLASSEN[klasse].values()))))
-    zb = round(H * (rng.uniform(0.48, 0.68) if dreieck else rng.uniform(0.85, 1.05)))
+    v = vorlage("1000-20") if ohne else vorlage(str(rng.choice(list(KLASSEN[klasse]), p=np.array(list(KLASSEN[klasse].values())) / sum(KLASSEN[klasse].values()))))
+    zb = round(H * (rng.uniform(0.48, 0.68) if dreieck or haupt.shape[1] > 1.8 * haupt.shape[0] else rng.uniform(0.85, 1.05)))
     zh = round(zb * v.shape[0] / v.shape[1])
     v = cv2.resize(v, (zb, zh), interpolation=cv2.INTER_AREA)
     # Licht vom Hauptschild übernehmen: dessen helle Flächen geben Helligkeit und Farbstich vor
@@ -217,7 +221,7 @@ def erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit):
     bild = (grund * (1 - alpha) + vormult)[y0:y1, x0:x1]
 
     # Aufnahme: Größe eines echten Trainingsausschnitts, Unschärfe, Belichtung, Rauschen, JPEG
-    hoehe = int(np.clip(rng.choice(groessen), 48, 400))
+    hoehe = int(np.clip(rng.choice(groessen), 60, 400))
     breite = max(24, round(hoehe * bild.shape[1] / bild.shape[0]))
     bild = cv2.resize(bild, (breite, hoehe), interpolation=cv2.INTER_AREA)
     bild = cv2.GaussianBlur(bild, (0, 0), rng.uniform(0.3, 0.6 if hoehe < 80 else 1.0) * max(1.0, hoehe / 150))
@@ -242,9 +246,11 @@ def beschriften(bild, text, kante):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--je-klasse", type=int, default=8)
+    p.add_argument("--keins", type=int, default=8, help="Bilder ohne Zusatzzeichen (Gegenbeispiele)")
+    p.add_argument("--klassen", nargs="+", default=None, choices=list(KLASSEN), help="Standard: alle")
     p.add_argument("--synset-split", default="auswahl",
                    help="data/synset/<name>_*.npy, siehe synset_auswahl.py")
-    p.add_argument("--ziel", default=os.path.join("data", "synthetisch_zusatz"))
+    p.add_argument("--ziel", default=os.path.join("data", "synthetisch_alle"))
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--bogen", action="store_true", help="Kontaktbogen mit den ersten 8 Bildern je Klasse")
     a = p.parse_args()
@@ -256,6 +262,7 @@ def main():
     train = [r for r in build_records(allow_unreviewed=True) if r["split"] == "train" and r["region"] not in gesperrt]
     stichprobe = rng.choice(len(train), min(400, len(train)), replace=False)
     groessen = [g.shape[0] for g in (imread(train[i]["crop"].replace("\\", "/")) for i in stichprobe) if g is not None]
+    groessen = [g for g in groessen if g >= 60]                    # darunter ist "frei" nicht mehr lesbar
     print(f"{len(train)} Trainingsausschnitte, Höhe im Median {np.median(groessen):.0f} px")
     schilder, hintergruende = Hauptschilder(a.synset_split), Hintergruende(train)
     print(f"{len(hintergruende.originale)} Hintergrundfotos, {len(set(schilder.namen))} Hauptschild-Klassen")
@@ -265,25 +272,28 @@ def main():
     with open(os.path.join(a.ziel, "labels.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["bild", "haupt_synset", "zusatz_klassen"])
-        for klasse in [*KLASSEN, "keins"]:
-            reihe, datei = [], klasse.lower().replace(" ", "_")
+        for klasse in [*(a.klassen or KLASSEN), "keins"]:
+            reihe, datei = [], re.sub(r"\W+", "_", klasse.lower()).strip("_")
             haeufigkeit = Counter(r["haupt_synset"] for r in train if klasse in r["klassen"] and r["haupt_synset"]
                                   and r["haupt_synset"] in NUR_UNTER.get(klasse, {r["haupt_synset"]}))
             # Hälfte wie in echt, Hälfte gleichverteilt: sonst verrät das Hauptschild das Zusatzzeichen
             haeufigkeit = {n: c for n, c in haeufigkeit.items() if n in schilder.index}
-            summe, moeglich = sum(haeufigkeit.values()), NUR_UNTER.get(klasse, set(schilder.index))
+            summe, moeglich = max(1, sum(haeufigkeit.values())), NUR_UNTER.get(klasse, set(schilder.index))
             haeufigkeit = {n: haeufigkeit.get(n, 0) / summe + 1 / len(moeglich) for n in sorted(moeglich)}
-            for i in range(a.je_klasse):
+            for i in range(a.keins if klasse == "keins" else a.je_klasse):
                 haupt, bild = erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit)
                 name = f"{datei}_{i:04d}.jpg"
                 imwrite(os.path.join(a.ziel, name), bild, int(rng.integers(70, 96)))
                 w.writerow([name, haupt, klasse])
                 if i < 8:
                     reihe.append(beschriften(imread(os.path.join(a.ziel, name)), f"{bild.shape[1]}x{bild.shape[0]}", 192))
-            reihen.append(np.hstack(reihe))
+            if len(reihe) == 8:
+                reihen.append(np.hstack(reihe))
+            print(f"  {klasse}", flush=True)
     if a.bogen:
-        imwrite(os.path.join(a.ziel, "_bogen.png"), np.vstack(reihen))
-    print(f"{(len(KLASSEN) + 1) * a.je_klasse} Bilder in {a.ziel}")
+        for i in range(0, len(reihen), 3):                         # höchstens 24 Kacheln je Bogen
+            imwrite(os.path.join(a.ziel, f"_bogen_{i // 3 + 1}.png"), np.vstack(reihen[i:i + 3]))
+    print(f"Fertig: {a.ziel}")
 
 
 if __name__ == "__main__":

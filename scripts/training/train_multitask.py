@@ -147,6 +147,8 @@ def build_data(cfg, smoke):
         print(f"höchstens {d['max_keins']} echte Trainingsausschnitte ohne Zusatzzeichen")
     if d.get("ohne_echte_klassen"):
         weg = set(d["ohne_echte_klassen"])
+        if weg == {"alle"}:                       # gar keine echten Zusatzzeichen im Training, nur "keins"
+            weg = set(MODELL_KLASSEN)
         real["train"] = [r for r in real["train"] if not weg & set(r["klassen"])]
         print(f"Ohne echte Trainingsausschnitte von: {', '.join(sorted(weg))}")
     print("Echte Ausschnitte: " + ", ".join(f"{k} {len(v)}" for k, v in real.items())
@@ -357,6 +359,6 @@ if __name__ == "__main__":
     p.add_argument("--halte-regionen", action="store_true",
                    help="versuch_halte_regionen aus dem Training nehmen und getrennt auswerten (echt_halte)")
     p.add_argument("--ohne-echte-klassen", nargs="+", default=None,
-                   help="echte Trainingsausschnitte mit diesen Zusatzzeichen weglassen")
+                   help="echte Trainingsausschnitte mit diesen Zusatzzeichen weglassen ('alle' = jedes)")
     p.add_argument("--ausgabe", default=None, help="Ergebnisordner (Checkpoint landet darin)")
     main(p.parse_args())

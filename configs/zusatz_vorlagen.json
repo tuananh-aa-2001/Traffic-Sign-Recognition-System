@@ -1,0 +1,190 @@
+{
+ "klassen": {
+  "Rad frei": {
+   "1022-10": 1
+  },
+  "LKW, Bus, Anhänger": {
+   "1049-13": 0.6,
+   "1048-15": 0.4
+  },
+  "LKW": {
+   "1010-51": 0.5,
+   "1048-12": 0.5
+  },
+  "Bus": {
+   "1010-57": 1
+  },
+  "Bus frei": {
+   "1024-14": 1
+  },
+  "Krafträder": {
+   "1010-62": 1
+  },
+  "PKW": {
+   "1010-58": 0.5,
+   "1048-10": 0.5
+  },
+  "PKW frei": {
+   "1024-10": 1
+  },
+  "Schwerbehinderte": {
+   "1044-10": 0.85,
+   "1044-11": 0.15
+  },
+  "Straßenbahn frei": {
+   "1024-16": 1
+  },
+  "Straßenbahn": {
+   "1010-56": 1
+  },
+  "Landwirtschaft frei": {
+   "1024-17": 0.85,
+   "1026-36": 0.15
+  },
+  "Gefahrgut": {
+   "1052-30": 1
+  },
+  "Umweltzone frei": {
+   "1031-52": 1
+  },
+  "Text (Anlieger frei u. a.)": {
+   "1020-30": 0.4,
+   "1026-35": 0.2,
+   "1026-39": 0.1,
+   "1026-34": 0.1,
+   "1026-37": 0.1,
+   "1026-33": 0.1
+  },
+  "Länge einer Strecke": {
+   "1001-30": 0.7,
+   "1001-31": 0.3
+  },
+  "Entfernung": {
+   "1004-30": 0.25,
+   "1004-32": 0.25,
+   "1004-33": 0.2,
+   "1004-34": 0.2,
+   "1004-35": 0.1
+  },
+  "Pfeil rechts": {
+   "1000-21": 0.85,
+   "1000-20": 0.15
+  },
+  "Pfeil links": {
+   "1000-11": 0.85,
+   "1000-10": 0.15
+  },
+  "Pfeile beidseitig": {
+   "1000-30": 0.6,
+   "1000-31": 0.4
+  },
+  "Abknickende Vorfahrt": {
+   "1002-10": 0.1,
+   "1002-11": 0.1,
+   "1002-12": 0.1,
+   "1002-13": 0.1,
+   "1002-14": 0.1,
+   "1002-20": 0.1,
+   "1002-21": 0.1,
+   "1002-22": 0.1,
+   "1002-23": 0.1,
+   "1002-24": 0.1
+  },
+  "Fußgänger Pfeil": {
+   "1000-12": 0.5,
+   "1000-22": 0.5
+  },
+  "Bei Nässe": {
+   "1053-35": 1
+  },
+  "Zeitangabe": {
+   "1040-30": 0.2,
+   "1040-31": 0.15,
+   "1042-30": 0.1,
+   "1042-31": 0.15,
+   "1042-32": 0.1,
+   "1042-33": 0.15,
+   "1042-34": 0.15
+  },
+  "Radverkehr beide Richtungen": {
+   "1000-32": 0.5,
+   "1000-33": 0.5
+  },
+  "andere": {
+   "1024-12": 0.2,
+   "1024-13": 0.15,
+   "1024-11": 0.15,
+   "1010-60": 0.2,
+   "1010-59": 0.15,
+   "1010-67": 0.15
+  }
+ },
+ "quellen_wikimedia_commons": {
+  "1000-10": "Zusatzzeichen_1000-10_-_Richtungsangaben_durch_Pfeile,_linksweisend,_StVO_1992.svg",
+  "1000-11": "Zusatzzeichen_1000-11_-_Richtung_der_Gefahrstelle,_linksweisend,_StVO_1992.svg",
+  "1000-12": "Zusatzzeichen_1000-12_-_Fußgänger_Gehweg_gegenüber_benutzen,_linksweisend;_StVO_1992.svg",
+  "1000-20": "Zusatzzeichen_1000-20_-_Richtungsangaben_durch_Pfeile,_rechtsweisend,_StVO_1992.svg",
+  "1000-21": "Zusatzzeichen_1000-21_-_Richtung_der_Gefahrstelle,_rechtsweisend,_StVO_1992.svg",
+  "1000-22": "Zusatzzeichen_1000-22_-_Fußgänger_Gehweg_gegenüber_benutzen,_rechtsweisend_(600x330),_StVO_1992.svg",
+  "1000-30": "Zusatzzeichen_1000-30_-_beide_Richtungen,_zwei_gegengerichtete_waagerechte_Pfeile,_StVO_1992.svg",
+  "1000-31": "Zusatzzeichen_1000-31_-_beide_Richtungen,_zwei_gegengerichtete_senkrechte_Pfeile,_StVO_1992.svg",
+  "1000-32": "Zusatzzeichen_1000-32_-_Radfahrer_kreuzen_von_rechts_und_links,_StVO_1997.svg",
+  "1000-33": "Zusatzzeichen_1000-33_-_Radverkehr_im_Gegenverkehr,_StVO_1997.svg",
+  "1001-30": "Zusatzzeichen_1001-30_-_auf_..._m,_StVO_1992.svg",
+  "1001-31": "Zusatzzeichen_1001-31_-_auf_..._km_(600x330),_StVO_1992.svg",
+  "1002-10": "Zusatzzeichen_1002-10_-_Verlauf_der_Vorfahrtsstraße_an_Kreuzungen_(von_unten_nach_links),_StVO_1992.svg",
+  "1002-11": "Zusatzzeichen_1002-11_-_Verlauf_der_Vorfahrtsstraße_an_Kreuzungen_(von_oben_nach_links),_StVO_1992.svg",
+  "1002-12": "Zusatzzeichen_1002-12_-_Verlauf_der_Vorfahrtsstraße_an_Einmündungen_(von_unten_nach_links,_Fall_1),_StVO_1992.svg",
+  "1002-13": "Zusatzzeichen_1002-13_-_Verlauf_der_Vorfahrtsstraße_an_Einmündungen_(von_unten_nach_links,_Fall_2),_StVO_1992.svg",
+  "1002-14": "Zusatzzeichen_1002-14.svg",
+  "1002-20": "Zusatzzeichen_1002-20_-_Verlauf_der_Vorfahrtsstraße_an_Kreuzungen_(von_unten_nach_rechts),_StVO_1992.svg",
+  "1002-21": "Zusatzzeichen_1002-21_-_Verlauf_der_Vorfahrtsstraße_an_Kreuzungen_(von_oben_nach_rechts),_StVO_1992.svg",
+  "1002-22": "Zusatzzeichen_1002-22_-_Verlauf_der_Vorfahrtsstraße_an_Einmündungen_(von_unten_nach_rechts,_Fall_1),_StVO_1992.svg",
+  "1002-23": "Zusatzzeichen_1002-23_-_Verlauf_der_Vorfahrtsstraße_an_Einmündungen_(von_unten_nach_rechts,_Fall_2),_StVO_1992.svg",
+  "1002-24": "Zusatzzeichen_1002-24_-_Verlauf_der_Vorfahrtsstraße_an_Einmündungen_(von_oben_nach_rechts),_StVO_1992.svg",
+  "1004-30": "Zusatzzeichen_1004-30_-_nach_100_m,_StVO_1992.svg",
+  "1004-32": "Zusatzzeichen_1004-32_-_nach_200_m,_StVO_1992.svg",
+  "1004-33": "Zusatzzeichen_1004-33_-_nach_400_m,_StVO_1992.svg",
+  "1004-34": "Zusatzzeichen_1004-34_-_nach_600_m,_StVO_1992.svg",
+  "1004-35": "Zusatzzeichen_1004-35_-_nach_2_km,_StVO_1992.svg",
+  "1010-51": "Zusatzzeichen_1010-51_-_Kraftfahrzeuge_mit_einer_zulässigen_Gesamtmasse_über_3,5_t_einschließlich_ihrer_Anhänger_und_Zugmaschinen,_ausgenommen_Personenkraftwagen_und_Kraftomnibusse,_StVO_2017.svg",
+  "1010-56": "Zusatzzeichen_1010-56_-_Straßenbahn,_StVO_2017.svg",
+  "1010-57": "Zusatzzeichen_1010-57_-_Kraftomnibus,_StVO_2017.svg",
+  "1010-58": "Zusatzzeichen_1010-58_-_Personenkraftwagen_(600x330),_StVO_2017.svg",
+  "1010-59": "Zusatzzeichen_1010-59_-_Personenkraftwagen_mit_Anhänger,_StVO_2017.svg",
+  "1010-60": "Zusatzzeichen_1010-60_-_Lastkraftwagen_mit_Anhänger_(600x330),_StVO_2017.svg",
+  "1010-62": "Zusatzzeichen_1010-62_-_Krafträder,_auch_mit_Beiwagen,_Kleinkrafträder_und_Mofas_(600x330),_StVO_2017.svg",
+  "1010-67": "Zusatzzeichen_1010-67_-_Wohnmobile_(600x330),_StVO_2017.svg",
+  "1020-30": "Zusatzzeichen_1020-30_-_Anlieger_frei_(600x330),_StVO_1992.svg",
+  "1022-10": "Zusatzzeichen_1022-10_-_Radfahrer_frei,_StVO_1992.svg",
+  "1024-10": "Zusatzzeichen_1024-10_-_Personenkraftwagen_frei,_StVO_1992.svg",
+  "1024-11": "Zusatzzeichen_1024-11_-_PKW_mit_Anhänger_frei,_StVO_1992.svg",
+  "1024-12": "Zusatzzeichen_1024-12_-_Kraftfahrzeuge_mit_einem_zulässigen_Gesamtgewicht_über_3,5_t,_einschließlich_ihrer_Anhänger_und_Zugmaschinen,_ausgenommen_Personenkraftwagen_und_Kraftomnibusse_frei,_StVO_1992.svg",
+  "1024-13": "Zusatzzeichen_1024-13_-_LKW_mit_Anhänger_frei,_StVO_1992.svg",
+  "1024-14": "Zusatzzeichen_1024-14_-_Kraftomnibusse_frei,_StVO_1992.svg",
+  "1024-16": "Zusatzzeichen_1024-16_-_Straßenbahn_frei,_StVO_1992.svg",
+  "1024-17": "Zusatzzeichen_1024-17_-_Kraftfahrzeuge_und_Züge,_die_nicht_schneller_als_25_km-h_fahren_können_oder_dürfen,_frei,_StVO_1992.svg",
+  "1026-33": "Zusatzzeichen_1026-33_-_Einsatzfahrzeuge_frei_(450x600),_StVO_1992.svg",
+  "1026-34": "Zusatzzeichen_1026-34_-_Krankenfahrzeuge_frei,_StVO_1992.svg",
+  "1026-35": "Zusatzzeichen_1026-35_-_Lieferverkehr_frei,_StVO_1992.svg",
+  "1026-36": "Zusatzzeichen_1026-36_-_Landwirtschaftlicher_Verkehr_frei_(450x600),_StVO_1992.svg",
+  "1026-37": "Zusatzzeichen_1026-37_-_Forstwirtschaftlicher_Verkehr_frei,_StVO_1992.svg",
+  "1026-39": "Zusatzzeichen_1026-39_-_Betriebs-_und_Versorgungsdienst_frei_(330x600),_StVO_1992.svg",
+  "1031-52": "Zusatzzeichen_1031-52_-_Freistellung_vom_Verkehrsverbot_nach_§_40_Abs._1_BlmSchG_–_grüne_Plakette,_StVO_2017.svg",
+  "1040-30": "Zusatzzeichen_1040-30_-_Zeitliche_Beschränkung_(16_-_18_h),_330x600,_StVO_1992.svg",
+  "1040-31": "Zusatzzeichen_1040-31_-_Zeitliche_Beschränkung_(8_-_11_h,_16_-_18_h),_330x600,_StVO_1992.svg",
+  "1042-30": "Zusatzzeichen_1042-30_-_werktags_(600x330),_StVO_1992.svg",
+  "1042-31": "Zusatzzeichen_1042-31_-_werktags_18_-_19_h_(600x330),_StVO_1992.svg",
+  "1042-32": "Zusatzzeichen_1042-32_-_werktags_8.30_-_11.30,_16_-_18_h_(600x450),_StVO_1992.svg",
+  "1042-33": "Zusatzzeichen_1042-33_-_Mo_-_Fr,_16_-_18_h_(600x330),_StVO_1992.svg",
+  "1042-34": "Zusatzzeichen_1042-34_-_Di,_Do,_Fr,_16_-_18_h_(600x330),_StVO_1992.svg",
+  "1044-10": "Zusatzzeichen_1044-10_-_nur_Schwerbehinderte_mit_außergewöhnlicher_Gehbehinderung_und_Blinde,_StVO_1992.svg",
+  "1044-11": "Zusatzzeichen_1044-11_-_nur_Schwerbehinderte_mit_Parkausweis_Nr_..._(600x330);_StVO_1992.svg",
+  "1048-10": "Zusatzzeichen_1048-10_-_nur_Personenkraftwagen_(600x330),_StVO_1992.svg",
+  "1048-12": "Zusatzzeichen_1048-12_-_nur_Kraftfahrzeuge_mit_einem_zulässigen_Gesamtgewicht_über_2,8_t,_einschließlich_ihrer_Anhänger,_und_Zugmaschinen,_ausgenommen_Personenkraftwagen_und_Kraftomnibusse,_StVO_1992.svg",
+  "1048-15": "Zusatzzeichen_1048-15_-_nur_Sattelkraftfahrzeuge_und_Züge_(450x600),_StVO_1992.svg",
+  "1049-13": "Zusatzzeichen_1049-13_-_nur_Lkw_(Zeichen_1048-12),_Kraftomnibus_(Zeichen_1048-16)_und_Pkw_mit_Anhänger_(Zeichen_1048-11),_StVO_1992.svg",
+  "1052-30": "Zusatzzeichen_1052-30_-_Streckenverbot_für_den_Transport_gefährlicher_Güter_auf_Straßen,_StVO_1992.svg",
+  "1053-35": "Zusatzzeichen_1053-35_-_Bei_Nässe_(600x600),_StVO_2017.svg"
+ }
+}

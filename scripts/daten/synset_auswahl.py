@@ -22,6 +22,13 @@ from src.data.segmentation import seg_zu_klassen
 
 
 def main(a):
+    bilder, karten, reihen = [], [], []
+    ziel = os.path.join(OUT_DIR, "auswahl_")
+    if a.anhaengen:
+        bilder, karten = list(np.load(ziel + "bilder.npy")), list(np.load(ziel + "klassen.npy"))
+        with open(ziel + "labels.csv", encoding="utf-8") as f:
+            reihen = [list(r.values()) for r in csv.DictReader(f)]
+        a.klassen = [k for k in a.klassen if k not in {r[1] for r in reihen}]
     pf = open_parquet(a.quelle or HF_URL.format(split=a.split))
     wahl, zahl = {}, dict.fromkeys(a.klassen, 0)
     for g in range(pf.metadata.num_row_groups):
@@ -31,7 +38,6 @@ def main(a):
                 wahl.setdefault(g, []).append(i)
                 zahl[n] += 1
     print(f"{pf.metadata.num_row_groups} Zeilengruppen, {len(wahl)} davon nötig; {zahl}", flush=True)
-    bilder, karten, reihen = [], [], []
     for g, zeilen in wahl.items():
         t = pf.read_row_group(g, columns=["image", "mask", "segmentation", "class_name", "lower_sign"])
         for r in t.take(zeilen).to_pylist():
@@ -55,6 +61,7 @@ if __name__ == "__main__":
     p.add_argument("klassen", nargs="+")
     p.add_argument("--je-klasse", type=int, default=40)
     p.add_argument("--split", choices=["train", "validation"], default="validation")
+    p.add_argument("--anhaengen", action="store_true", help="vorhandene Auswahl ergänzen statt ersetzen")
     p.add_argument("--quelle", default=None)
     p.add_argument("--groesse", type=int, default=128)
     main(p.parse_args())
