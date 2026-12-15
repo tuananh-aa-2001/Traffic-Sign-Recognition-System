@@ -13,7 +13,7 @@ from .zusatz_klassen import KLASSEN
 
 LABELS = os.path.join("crops", "labels.csv")
 REVIEW = os.path.join("crops", "geprueft.csv")
-NACHGELABELT = os.path.join("crops", "hauptschild_nachgelabelt.csv")   # Hauptschild für Mapillary 'unbekannt'
+NACHGELABELT = os.path.join("crops", "hauptschild_nachgelabelt.csv")   # Hauptschild für 'unbekannt' und Korrekturen
 MAPPING = os.path.join("configs", "mapillary_to_synset.csv")
 SOURCE_LABELS = os.path.join("real_world_mapillary", "labels.csv")
 TEST_REGIONEN = ["aachen", "eifel_monschau", "koeln"]
@@ -120,8 +120,11 @@ def build_records(allow_unreviewed=False):
             continue
         m = mapping.get(r["hauptschild"], {})
         haupt = m.get("synset_wert", "") if m.get("sicherheit") in ("sicher", "wahrscheinlich") else ""
-        if r["hauptschild"] == "unbekannt":
-            haupt = nachgelabelt.get(r["crop"].replace("\\", "/"), "")
+        pfad = r["crop"].replace("\\", "/")
+        if pfad in nachgelabelt:                       # von Hand/KI vergeben: gilt vor dem Mapillary-Label
+            haupt, haupt_falsch = nachgelabelt[pfad], False
+        elif r["hauptschild"] == "unbekannt":
+            haupt = ""
         # Pfade wurden unter Windows mit "\" geschrieben; "/" funktioniert auf Windows und Linux (Colab)
         records.append({"crop": r["crop"].replace("\\", "/"), "original": r["original"].replace("\\", "/"),
                         "split": split,

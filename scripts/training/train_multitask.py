@@ -17,6 +17,7 @@ Ergebnisse: models/checkpoints/multitask_best.pth und results/multitask/ergebnis
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))  # Projektordner (src/)
 import argparse
+import csv
 import json
 import os
 import random
@@ -117,6 +118,13 @@ def begrenze_keins(records, n, seed):
     return [r for r in records if r["klassen"] != ["keins"]] + keins[:n]
 
 
+def load_synthetisch(ordner):
+    """Synthetische Bilder mit Zusatzzeichen (scripts/daten/synthetische_zusatzbilder.py)."""
+    with open(os.path.join(ordner, "labels.csv"), encoding="utf-8") as f:
+        return [{"crop": os.path.join(ordner, r["bild"]), "haupt_synset": r["haupt_synset"],
+                 "klassen": r["zusatz_klassen"].split("|")} for r in csv.DictReader(f)]
+
+
 def build_data(cfg, smoke):
     d = cfg["data"]
     size, clahe = d["image_size"], d["clahe"]
@@ -127,12 +135,20 @@ def build_data(cfg, smoke):
         "val": [r for r in records if r["split"] == "train" and r["region"] in val_reg],
         "test": [r for r in records if r["split"] == "test" and r["geprueft"]],
     }
+    if d.get("halte_aktiv"):
+        halte = set(d["versuch_halte_regionen"])
+        real["halte"] = [r for r in real["train"] if r["region"] in halte]
+        real["train"] = [r for r in real["train"] if r["region"] not in halte]
     if d.get("echte_je_klasse") is not None:
         real["train"] = begrenze_je_klasse(real["train"], d["echte_je_klasse"], cfg["seed"])
         print(f"E4: höchstens {d['echte_je_klasse']} echte Trainingsausschnitte je Zusatzzeichen")
     if d.get("max_keins") is not None:
         real["train"] = begrenze_keins(real["train"], d["max_keins"], cfg["seed"])
         print(f"höchstens {d['max_keins']} echte Trainingsausschnitte ohne Zusatzzeichen")
+    if d.get("ohne_echte_klassen"):
+        weg = set(d["ohne_echte_klassen"])
+        real["train"] = [r for r in real["train"] if not weg & set(r["klassen"])]
+        print(f"Ohne echte Trainingsausschnitte von: {', '.join(sorted(weg))}")
     print("Echte Ausschnitte: " + ", ".join(f"{k} {len(v)}" for k, v in real.items())
           + f" (davon geprüft im Training: {sum(r['geprueft'] for r in real['train'])})")
 
@@ -147,6 +163,13 @@ def build_data(cfg, smoke):
         sets["syn_val"] = SynsetDataset(d["synset_val"], size, False, clahe, max_n)
     sets["real_train"] = RealCropDataset(real["train"], size, True, clahe)
     sets["trainierbar"] = {k for r in real["train"] for k in r["klassen"]}   # Zusatzzeichen mit echten Trainingsbildern
+    if d.get("synthetisch"):
+        syn = load_synthetisch(d["synthetisch"])
+        sets["synth_train"] = RealCropDataset(syn, size, True, clahe)
+        sets["trainierbar"] |= {k for r in syn for k in r["klassen"]}
+        print(f"Synthetische Zusatzbilder: {len(syn)}, Anteil {d['synthetisch_anteil']} je Epoche")
+    if "halte" in real:
+        sets["real_halte"] = RealCropDataset(real["halte"], size, False, clahe)
     sets["real_val"] = RealCropDataset(real["val"], size, False, clahe)
     sets["real_test"] = RealCropDataset(real["test"], size, False, clahe)
     return sets
@@ -174,7 +197,13 @@ def train_loader(sets, cfg, smoke):
             print(f"Selten-Oversampling x{sf}: {selten.sum()} von {n_real} echten Ausschnitten")
         if mf != 1.0:
             print(f"Mehrfach-Oversampling x{mf}: {mehrfach.sum()} von {n_real} echten Ausschnitten")
+        if sets.get("synth_train"):                     # Anteil geht vom Synset-Anteil ab, "echt" bleibt gleich
+            s, n_z = d["synthetisch_anteil"], len(sets["synth_train"])
+            weights = [(1 - a - s) / n_syn] * n_syn + weights[n_syn:] + [s / n_z] * n_z
+            concat = ConcatDataset(parts + [sets["synth_train"]])
     else:
+        if sets.get("synth_train"):
+            raise SystemExit("--synthetisch braucht Synset und echte Ausschnitte")
         weights = [1.0] * len(concat)
     n = 6 * t["batch_size"] if smoke else d["epoch_bilder"]
     sampler = WeightedRandomSampler(weights, num_samples=n, replacement=True)
@@ -211,6 +240,13 @@ def main(args):
         cfg["data"]["mehrfach_faktor"] = args.mehrfach_faktor
     if args.echte_je_klasse is not None:
         cfg["data"]["echte_je_klasse"] = args.echte_je_klasse
+    if args.synthetisch:
+        cfg["data"]["synthetisch"] = args.synthetisch
+        cfg["data"]["synthetisch_anteil"] = args.synthetisch_anteil
+    if args.halte_regionen:
+        cfg["data"]["halte_aktiv"] = True
+    if args.ohne_echte_klassen:
+        cfg["data"]["ohne_echte_klassen"] = args.ohne_echte_klassen
     if args.ausgabe:
         cfg["output"]["results_dir"] = args.ausgabe
         cfg["output"]["checkpoint"] = os.path.join(args.ausgabe, "modell.pth")
@@ -283,6 +319,10 @@ def main(args):
                 "selten_faktor": cfg["data"].get("selten_faktor"),
                 "mehrfach_faktor": cfg["data"].get("mehrfach_faktor"), "seed": cfg["seed"],
                 "n_echt_train": len(sets["real_train"]),
+                "synthetisch": cfg["data"].get("synthetisch"), "synthetisch_anteil": cfg["data"].get("synthetisch_anteil"),
+                "ohne_echte_klassen": cfg["data"].get("ohne_echte_klassen"),
+                "echt_halte": evaluate(model, eval_loader(sets["real_halte"], cfg, args.smoke), device, max_eval, sets["trainierbar"])
+                if "real_halte" in sets else {},
                 "echt_test": evaluate(model, eval_loader(sets["real_test"], cfg, args.smoke), device, max_eval, sets["trainierbar"])
                 if len(sets["real_test"]) else {},
                 "synset_val": evaluate(model, eval_loader(sets["syn_val"], cfg, args.smoke), device, max_eval)
@@ -312,5 +352,11 @@ if __name__ == "__main__":
     p.add_argument("--mehrfach-faktor", type=float, default=None,
                    help="echte Ausschnitte mit mindestens zwei Zusatzzeichen so viel häufiger ziehen (1 = aus)")
     p.add_argument("--seed", type=int, default=None, help="überschreibt den Seed aus der Config")
+    p.add_argument("--synthetisch", default=None, help="Ordner mit synthetischen Zusatzbildern und labels.csv")
+    p.add_argument("--synthetisch-anteil", type=float, default=0.05, help="Anteil je Epoche (statt Synset)")
+    p.add_argument("--halte-regionen", action="store_true",
+                   help="versuch_halte_regionen aus dem Training nehmen und getrennt auswerten (echt_halte)")
+    p.add_argument("--ohne-echte-klassen", nargs="+", default=None,
+                   help="echte Trainingsausschnitte mit diesen Zusatzzeichen weglassen")
     p.add_argument("--ausgabe", default=None, help="Ergebnisordner (Checkpoint landet darin)")
     main(p.parse_args())

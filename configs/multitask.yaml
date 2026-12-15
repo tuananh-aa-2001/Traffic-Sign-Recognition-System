@@ -8,6 +8,9 @@ data:
   # Echte Ausschnitte: Test = Aachen, Eifel, Köln (nur geprüfte). Validierung = diese
   # Trainingsregionen, damit das Modell nie auf dem Test ausgewählt wird.
   real_val_regionen: [bonn, duesseldorf, muenster, zg_berlin, zg_muenchen, zg_hamburg]
+  # Nur Versuch "synthetische Zusatzbilder" (--halte-regionen): diese Orte ganz aus dem Training nehmen und
+  # getrennt auswerten. Der Bildgenerator nutzt sie ebenfalls nie.
+  versuch_halte_regionen: [essen, zg_essen, krefeld, zg_krefeld, zg_magdeburg, zg_regensburg, sauerland_winterberg, zg_bonn]
   ungepruefte_trainingsausschnitte: true   # ungeprüfte Trainingsausschnitte mit Mapillary-Vorschlag nutzen
   real_anteil: 0.3                # Anteil echter Ausschnitte je Batch (Übersampling, da viel weniger als Synset)
   pfeil_faktor: 1.0               # echte Ausschnitte mit Pfeil-Zusatzzeichen x-mal so oft ziehen (1 = aus)

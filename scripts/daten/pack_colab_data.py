@@ -4,6 +4,7 @@ Echte Daten für Colab verpacken (sie liegen wegen .gitignore nicht im Repo).
 Packt in data/colab_daten.zip:
   crops/                            Ausschnitte, labels.csv, geprueft.csv (ohne Kontrollbilder)
   real_world_mapillary/labels.csv   Orte der Fotos (für den Split nach Region)
+  data/synthetisch_zusatz/          synthetische Zusatzbilder (synthetische_zusatzbilder.py)
   configs/mapillary_to_synset.csv   Zuordnung Mapillary -> Synset
 
 Die ZIP danach in Google Drive nach MyDrive/dlacv_gtsrb/ hochladen.
@@ -22,10 +23,12 @@ DATEIEN = [os.path.join("real_world_mapillary", "labels.csv"), os.path.join("con
 os.makedirs("data", exist_ok=True)
 with zipfile.ZipFile(ZIEL, "w", zipfile.ZIP_STORED) as z:     # JPEGs sind schon komprimiert
     n = 0
-    for root, _, files in os.walk("crops"):
+    for root, _, files in [*os.walk("crops"), *os.walk(os.path.join("data", "synthetisch_zusatz"))]:
         if os.path.basename(root).startswith("_"):            # _kontrolle, _kontrolle_gerettet
             continue
         for name in files:
+            if name.startswith("_"):                          # Kontaktbogen
+                continue
             z.write(os.path.join(root, name))
             n += 1
     for path in DATEIEN:
