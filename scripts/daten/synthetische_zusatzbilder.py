@@ -37,6 +37,11 @@ NUR_UNTER = {                                 # sinnvoll nur unter diesen Haupts
     "Umweltzone frei": {"BeginnUmweltzone"},  # Mapillary nennt das Umweltzonen-Schild teils "Überholverbot"
     "Abknickende Vorfahrt": {"Vorfahrtsstrasse", "VorfahrtGewaehren", "Stop"},
 }
+ZAHL_VORLAGEN = {"1001-30": "pfeile", "1001-31": "pfeile",   # Vorlagen mit fester Zahl: Zahl wird neu gesetzt
+                 **{f"1004-3{i}": "frei" for i in (0, 2, 3, 4, 5)}}
+METER = [50, 70, 80, 100, 120, 150, 200, 250, 300, 400, 500, 600, 700, 800]
+KILOMETER = ["1", "1,2", "1,5", "2", "2,5", "3", "3,5", "4", "5", "6", "7,5", "8", "10", "12", "14,5"]
+SCHRIFT = r"C:\Windows\Fonts\bahnschrift.ttf"   # Bahnschrift folgt der DIN 1451 der Verkehrszeichen
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 BREITE = 600                                  # Arbeitsauflösung der Vorlagen
 H = 256                                       # Breite des Hauptschilds beim Zusammensetzen
@@ -137,7 +142,7 @@ class Hintergruende:
                 continue
             s = rng.uniform(0.35, 1.0)
             bb, hh = int(b * s), int(h * s)
-            if bb >= bild.shape[1] or hh >= bild.shape[0] * 0.7:
+            if bb >= bild.shape[1] or hh >= int(bild.shape[0] * 0.7):   # int: sonst Spielraum 0 bei Rundung
                 continue
             x, y = int(rng.integers(bild.shape[1] - bb)), int(rng.integers(int(bild.shape[0] * 0.7) - hh))
             if any(x < x1 and x + bb > x0 and y < y1 and y + hh > y0 for x0, y0, x1, y1 in self.boxen[o]):
@@ -158,20 +163,56 @@ def rauschen(rng, b, h, zellen):
     return cv2.resize(klein, (b, h), interpolation=cv2.INTER_CUBIC)
 
 
+def zahlschild(rng, name):
+    """Vorlage mit neuer Entfernungs- oder Längenangabe (echte Schilder zeigen viele verschiedene Zahlen)."""
+    from PIL import Image, ImageDraw, ImageFont
+    v = vorlage(name).copy()
+    hv, bv = v.shape[:2]
+    x0, x1 = (0.19, 0.81) if ZAHL_VORLAGEN[name] == "pfeile" else (0.06, 0.94)
+    x0, x1, y0, y1 = round(bv * x0), round(bv * x1), round(hv * 0.14), round(hv * 0.86)
+    v[y0:y1, x0:x1] = 255                                          # alte Zahl löschen, Rand und Pfeile bleiben
+    text = (f"{rng.choice(METER)} m" if rng.random() < 0.55 else f"{rng.choice(KILOMETER)} km")
+    gross = round((y1 - y0) * rng.uniform(0.72, 0.85))
+    schrift = ImageFont.truetype(SCHRIFT, gross)
+    links, oben, rechts, unten = schrift.getbbox(text)
+    bild = Image.new("L", (rechts - links + 4, unten - oben + 4), 0)
+    ImageDraw.Draw(bild).text((2 - links, 2 - oben), text, font=schrift, fill=255)
+    t = np.array(bild)
+    breit = min(t.shape[1], round((x1 - x0) * 0.92))               # zu breit: schmaler setzen wie DIN-Engschrift
+    t = cv2.resize(t, (breit, t.shape[0]), interpolation=cv2.INTER_AREA)
+    ty, tx = y0 + ((y1 - y0) - t.shape[0]) // 2, x0 + ((x1 - x0) - t.shape[1]) // 2
+    flaeche = v[ty:ty + t.shape[0], tx:tx + t.shape[1], :3].astype(np.float32)
+    v[ty:ty + t.shape[0], tx:tx + t.shape[1], :3] = (flaeche * (1 - t[..., None] / 255)).astype(np.uint8)
+    return v
+
+
+def kraeftiger(rng, haupt):
+    """Synset rendert die Schilder blasser als echte Fotos: Sättigung und Kontrast anheben."""
+    hsv = cv2.cvtColor(haupt.astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+    farbig = np.clip((hsv[..., 1] - 50) / 60, 0, 1)               # Weiß und Grau bleiben neutral
+    hsv[..., 1] = np.clip(hsv[..., 1] * (1 + (rng.uniform(1.1, 1.5) - 1) * farbig), 0, 255)
+    rgb = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB).astype(np.float32)
+    mitte = rgb.mean()
+    return np.clip(mitte + (rgb - mitte) * rng.uniform(0.95, 1.1), 0, 255)
+
+
 def erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit):
     name, haupt, maske, dreieck = schilder.ziehen(rng, haeufigkeit)
     hh = round(H * haupt.shape[0] / haupt.shape[1])
     haupt = cv2.resize(haupt, (H, hh), interpolation=cv2.INTER_CUBIC)
     maske = cv2.GaussianBlur(cv2.resize(maske, (H, hh), interpolation=cv2.INTER_LINEAR), (3, 3), 0)
+    haupt = kraeftiger(rng, haupt)
 
     ohne = klasse == "keins"
-    v = vorlage("1000-20") if ohne else vorlage(str(rng.choice(list(KLASSEN[klasse]), p=np.array(list(KLASSEN[klasse].values())) / sum(KLASSEN[klasse].values()))))
+    vname = "1000-20" if ohne else str(rng.choice(list(KLASSEN[klasse]), p=np.array(list(KLASSEN[klasse].values())) / sum(KLASSEN[klasse].values())))
+    v = zahlschild(rng, vname) if vname in ZAHL_VORLAGEN and rng.random() < 0.85 else vorlage(vname)
     zb = round(H * (rng.uniform(0.48, 0.68) if dreieck or haupt.shape[1] > 1.8 * haupt.shape[0] else rng.uniform(0.85, 1.05)))
     zh = round(zb * v.shape[0] / v.shape[1])
     v = cv2.resize(v, (zb, zh), interpolation=cv2.INTER_AREA)
     # Licht vom Hauptschild übernehmen: dessen helle Flächen geben Helligkeit und Farbstich vor
     pix = haupt[maske > 200].astype(np.float32)
     hell = pix[pix.mean(1) >= np.percentile(pix.mean(1), 85)].mean(0)
+    hell = hell.mean() + 0.4 * (hell - hell.mean())               # Farbstich nur abgeschwächt übernehmen
     schwarz = float(np.percentile(pix.mean(1), 2)) * 0.7
     z = v[..., :3].astype(np.float32) / 255
     z = schwarz + z * (np.maximum(hell, schwarz + 30) - schwarz)
@@ -224,10 +265,12 @@ def erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit):
     hoehe = int(np.clip(rng.choice(groessen), 60, 400))
     breite = max(24, round(hoehe * bild.shape[1] / bild.shape[0]))
     bild = cv2.resize(bild, (breite, hoehe), interpolation=cv2.INTER_AREA)
-    bild = cv2.GaussianBlur(bild, (0, 0), rng.uniform(0.3, 0.6 if hoehe < 80 else 1.0) * max(1.0, hoehe / 150))
-    if hoehe >= 80 and rng.random() < 0.25:                                        # Bewegungsunschärfe
+    bild = cv2.GaussianBlur(bild, (0, 0), rng.uniform(0.2, 0.5 if hoehe < 80 else 0.8))
+    if hoehe >= 80 and rng.random() < 0.1:                                         # Bewegungsunschärfe
         k = int(rng.integers(2, 4 + hoehe // 100))
         bild = cv2.filter2D(bild, -1, np.full((1, k), 1 / k, np.float32))
+    # Nachschärfen wie in Handykameras; die Synset-Vorlagen sind nur 128 px groß und sonst zu weich
+    bild = bild + rng.uniform(0.3, 1.0) * (bild - cv2.GaussianBlur(bild, (0, 0), rng.uniform(1.0, 2.0)))
     bild = 255 * np.clip(bild / 255, 0, 1) ** rng.uniform(0.8, 1.25) * rng.uniform(0.8, min(1.15, 250 / hell.max()))
     bild += rng.normal(0, rng.uniform(1, 5), bild.shape)
     return name, np.clip(bild, 0, 255).astype(np.uint8)

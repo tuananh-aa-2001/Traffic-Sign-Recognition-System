@@ -19,7 +19,7 @@ ERG = "multitask_ergebnisse"
 ZIEL = os.path.join("docs", "bilder")
 STUFEN = ["25", "50", "100", "150", "alle"]
 E4_ORDNER = ["e4_pfeile", "e4_pfeile_seed1", "e4_pfeile_seed2"]
-MODELL_A = "multitask_selten"
+MODELL_A = "endmodell_synth"
 TUERKIS, DUNKEL = "#00a8a3", "#1d1d1b"
 
 
