@@ -9,9 +9,9 @@ Tuan Nguyen · Stand: 05.12.2026
 
 ## Kurzfassung
 
-Ein Verkehrszeichen gilt in Deutschland oft nur zusammen mit dem Zusatzzeichen darunter. Ein Überholverbot mit dem Zusatzzeichen „LKW, Bus, PKW mit Anhänger“ gilt nicht für normale PKW. Verbreitete Datensätze wie GTSRB enthalten aber nur das Hauptschild. Dieses Projekt erkennt Hauptschild und Zusatzzeichen gemeinsam mit einem Multi-Task-Netz (ResNet-18 mit drei Köpfen) und leitet über eine Tabelle nach StVO ab, für welche Verkehrsteilnehmer die Regel gilt. Das Hauptschild lernt das Netz aus dem synthetischen Datensatz Synset Signset Germany, die Zusatzzeichen aus echten, von Mapillary ausgeschnittenen und teilweise von Hand geprüften Fotos.
+Ein Verkehrszeichen gilt in Deutschland oft nur zusammen mit dem Zusatzzeichen darunter. Ein Überholverbot mit dem Zusatzzeichen „LKW, Bus, PKW mit Anhänger“ gilt nicht für normale PKW. Verbreitete Datensätze wie GTSRB enthalten aber nur das Hauptschild. Dieses Projekt erkennt Hauptschild und Zusatzzeichen gemeinsam mit einem Multi-Task-Netz (ResNet-18 mit drei Köpfen) und leitet über eine Tabelle nach StVO ab, für welche Verkehrsteilnehmer die Regel gilt. Das Hauptschild lernt das Netz aus dem synthetischen Datensatz Synset Signset Germany, die Zusatzzeichen aus echten, von Mapillary ausgeschnittenen und teilweise von Hand geprüften Fotos sowie aus 18.600 selbst erzeugten Bildern mit Zusatzzeichen.
 
-Auf 651 echten Testfotos aus Aachen, der Eifel und Köln, die nie im Training vorkommen, erkennt das Modell das Hauptschild zu 98,2 %. Bei 86,2 % der Bilder stimmen alle Zusatzzeichen exakt. Bei 94,5 % der Schilder, deren Zusatzzeichen die Zielgruppe ändert, stimmt die abgeleitete Zielgruppe. Eine Lernkurve über die Zahl echter Trainingsbilder beantwortet die Forschungsfrage: Ohne echte Bilder erkennt das Netz kein einziges Zusatzzeichen. Bis 50 Bilder je Zusatzzeichen kommt der größte Teil des Gewinns dazu, ab etwa 100 Bildern bleibt die Zielgruppen-Genauigkeit bei rund 94 %. Ein lokal laufender Demonstrator als Web-App zeigt Erkennung, Regel und Grad-CAM für beliebige Fotos.
+Auf 650 echten Testfotos aus Aachen, der Eifel und Köln, die nie im Training vorkommen, erkennt das Modell das Hauptschild zu 98,4 %. Bei 85,8 % der Bilder stimmen alle Zusatzzeichen exakt. Bei 93,4 % der Schilder, deren Zusatzzeichen die Zielgruppe ändert, stimmt die abgeleitete Zielgruppe. Eine Lernkurve über die Zahl echter Trainingsbilder beantwortet die Forschungsfrage: Ohne echte Bilder erkennt das Netz kein einziges Zusatzzeichen. Bis 50 Bilder je Zusatzzeichen kommt der größte Teil des Gewinns dazu, ab etwa 100 Bildern bleibt die Zielgruppen-Genauigkeit bei rund 94 %. Synthetische Zusatzbilder allein reichen nicht, ergänzen die echten Fotos aber: Sie heben den Makro-F1 über alle Zusatzzeichen von 0,61 auf 0,70. Ein lokal laufender Demonstrator als Web-App zeigt Erkennung, Regel und Grad-CAM für beliebige Fotos.
 
 ---
 
@@ -40,6 +40,7 @@ Ziel ist ein Modell, das aus einem Ausschnitt eines Schildmasts Hauptschild und 
 - Eine Datenpipeline, die aus Mapillary-Fotos Kombinationen aus Haupt- und Zusatzschild ausschneidet, sie nach Ort in Training, Validierung und Test trennt und fehlende Labels nachträgt.
 - Ein Multi-Task-Modell mit maskiertem Verlust, das synthetische Bilder (Hauptschild) und echte Bilder (Zusatzzeichen) in einem Netz verbindet.
 - Eine Ableitung der Zielgruppe aus den erkannten Zeichen über eine Tabelle nach StVO, mit eigenen Metriken dafür.
+- Ein Generator für synthetische Zusatzbilder aus amtlichen Vorlagen, mit dem sich prüfen lässt, ob gezeichnete Zusatzzeichen echte Fotos ersetzen oder ergänzen.
 - Zwei Experimente: E1 prüft, ob synthetische Bilder für das Hauptschild reichen, E4 beantwortet die Forschungsfrage als Lernkurve mit drei Seeds.
 - Ein Demonstrator als Web-App, der lokal und ohne Internet läuft.
 
@@ -54,7 +55,7 @@ Ziel ist ein Modell, das aus einem Ausschnitt eines Schildmasts Hauptschild und 
 | Synset Signset Germany [4] | 84.400 gerenderte deutsche Schilder, 211 Klassen | Label für das Zusatzzeichen; das Zusatzschild ist meist abgeschnitten | Training des Hauptschilds |
 | Multi-Task-Lernen [5] | mehrere Aufgaben teilen eine Repräsentation | – | drei Köpfe auf einem Backbone |
 
-GTSRB [1] ist der Standard-Benchmark für die Klassifikation einzelner Verkehrszeichen und enthält nur Hauptschilder. Der Mapillary Traffic Sign Dataset [3] führt Zusatzschilder als eigene Klassen, behandelt sie aber als unabhängige Objekte; ob ein Zusatzschild zum Hauptschild darüber gehört und was die Kombination bedeutet, ist nicht Teil der Aufgabe. Synset Signset Germany [4] liefert synthetische Bilder deutscher Schilder in großer Menge, enthält aber keine Labels für Zusatzzeichen. Multi-Task-Lernen [5] erlaubt, mehrere Aufgaben mit unterschiedlich gelabelten Daten in einem Netz zu lernen. Als Backbone dient ResNet-18 [6], gegen seltene Klassen Focal Loss [7], zur Erklärung der Vorhersagen Grad-CAM [8].
+GTSRB [1] ist der Standard-Benchmark für die Klassifikation einzelner Verkehrszeichen und enthält nur Hauptschilder. Der Mapillary Traffic Sign Dataset [3] führt Zusatzschilder als eigene Klassen, behandelt sie aber als unabhängige Objekte; ob ein Zusatzschild zum Hauptschild darüber gehört und was die Kombination bedeutet, ist nicht Teil der Aufgabe. Synset Signset Germany [4] liefert synthetische Bilder deutscher Schilder in großer Menge. Die Metadaten nennen zwar auch das Schild darunter, im Bildausschnitt ist das Zusatzschild aber abgeschnitten (Abschnitt 3.1). Multi-Task-Lernen [5] erlaubt, mehrere Aufgaben mit unterschiedlich gelabelten Daten in einem Netz zu lernen. Als Backbone dient ResNet-18 [6], gegen seltene Klassen Focal Loss [7], zur Erklärung der Vorhersagen Grad-CAM [8].
 
 Die Lücke, die dieses Projekt schließt: Kein verfügbarer Datensatz und kein mir bekanntes Modell verbindet Hauptschild und Zusatzzeichen zu einer Regel für eine Zielgruppe.
 
@@ -70,6 +71,7 @@ Die Lücke, die dieses Projekt schließt: Kein verfügbarer Datensatz und kein m
 | Mapillary [2], 21 Regionen in NRW | Straßenfotos mit Schilderkennungen | Test (Aachen, Eifel, Köln), sonst Training und Validierung | CC BY-SA 4.0 |
 | Mapillary [2], gezielte Suche in 66 deutschen Städten | Fotos mit bestimmten Zusatzzeichen | welches Zusatzzeichen | CC BY-SA 4.0 |
 | GTSRB [1] | 51.800 echte Ausschnitte, 43 Klassen | Baseline, E1 | – |
+| Synthetische Zusatzbilder (eigener Generator) | 18.600 Bilder: 26 Zusatzzeichen à 600, 3.000 ohne Zusatzzeichen | welches Zusatzzeichen, ergänzend | Vorlagen [9] gemeinfrei, Hauptschilder aus [4] CC BY 4.0 |
 
 **Warum echte Fotos für das Zusatzzeichen?** Die Synset-Ausschnitte sind auf das Hauptschild zugeschnitten. In einer Stichprobe von 170 Synset-Bildern mit Zusatzschild war dieses jedes Mal am unteren Bildrand abgeschnitten; sichtbar war im Median ein Streifen von 0,30 Hauptschildhöhen. Das Zusatzzeichen war nur in 9 von 42 geprüften Bildern erkennbar, bei Zusatzzeichen, die eine Zielgruppe nennen, in 1 von 16. Synset lehrt also, *ob* ein Zusatzschild da ist, kaum aber *welches*.
 
@@ -113,6 +115,15 @@ Nach dem ersten Training hatten sechs Zusatzzeichen kaum oder gar keine echten T
 Getrennt wird nach Ort, nicht zufällig: Dasselbe Schild steht oft auf mehreren Fotos, ein zufälliger Split würde den Test schönen. Die Testregionen sind auch aus der gezielten Suche ausgeschlossen. Das Modell wird nur an der Validierung ausgewählt, nie am Test. Über die Hälfte der Trainingsausschnitte hat kein Zusatzzeichen („keins“).
 
 ---
+
+### 3.6 Synthetische Zusatzbilder
+
+Weil Synset das Zusatzschild abschneidet und für seltene Zusatzzeichen kaum echte Fotos existieren, erzeugt `scripts/daten/synthetische_zusatzbilder.py` eigene Bilder. Ein Hauptschild wird mit seiner Maske aus einem Synset-Bild ausgeschnitten, darunter kommt die amtliche Vorlage des Zusatzzeichens von Wikimedia Commons [9]. Hintergrund ist ein echtes Mapillary-Foto aus einer Trainingsregion. Danach folgen gemeinsame Perspektive, Helligkeitsangleichung, Unschärfe, Rauschen und JPEG-Kompression. Das Label ist durch die Konstruktion bekannt.
+
+- 26 der 27 Klassen haben eine Vorlage, 66 Vorlagen insgesamt, bei Pfeilen mehrere Varianten mit ihrer realen Häufigkeit. „Abschleppen“ hat keine amtliche Vorlage.
+- Das Hauptschild wird je zur Hälfte nach seiner echten Häufigkeit und gleichverteilt gezogen, damit es das Zusatzzeichen nicht verrät.
+- 3.000 Bilder ohne Zusatzzeichen dienen als Gegenbeispiele, damit das Netz nicht „sieht künstlich aus = Zusatzzeichen“ lernt.
+- Hintergründe aus Validierungs-, Test- und zurückgehaltenen Regionen sind ausgeschlossen.
 
 ## 4 Methode
 
@@ -174,15 +185,17 @@ Alle Ergebnisse beziehen sich auf den echten Testsatz (Aachen, Eifel, Köln). Di
 
 ### 5.2 Modell A
 
-Bestes Modell aus Epoche 12 von 15 (Lauf `multitask_selten`, mit Pfeil-Oversampling und den nachgeladenen seltenen Klassen):
+Bestes Modell aus Epoche 14 von 15 (Lauf `endmodell_synth`): nachgeladene seltene Klassen, Pfeile, seltene Klassen und mehrere Zusatzschilder je 5-mal so oft gezogen, dazu synthetische Zusatzbilder mit einem Anteil von 20 % je Epoche (Abschnitt 5.7). In Klammern das vorherige Modell `multitask_selten` ohne synthetische Bilder:
 
 | Kennzahl | Wert |
 |---|---|
-| Hauptschild richtig (n = 620) | 98,2 % |
-| Zusatzschild vorhanden richtig (n = 651) | 99,7 % |
-| alle Zusatzzeichen exakt (n = 651) | 86,2 % |
-| Zielgruppe richtig (n = 560) | 94,5 % |
-| Zusatzzeichen Micro-F1 / Makro-F1 | 0,91 / 0,64 |
+| Hauptschild richtig (n = 619) | 98,4 % (98,2 %) |
+| Zusatzschild vorhanden richtig (n = 650) | 99,4 % (99,7 %) |
+| alle Zusatzzeichen exakt (n = 650) | 85,8 % (86,2 %) |
+| Zielgruppe richtig (n = 560) | 93,4 % (94,5 %) |
+| Zusatzzeichen Micro-F1 / Makro-F1 | 0,91 / 0,70 (0,91 / 0,64) |
+
+Der Testsatz hat einen Ausschnitt weniger als beim vorherigen Modell, weil ein fehlerhafter Ausschnitt bei der Prüfung verworfen wurde. Außerdem wurden vier falsche Hauptschild-Labels (Überholverbot statt Beginn Umweltzone) korrigiert.
 
 Das Hauptschild erkennt das Modell fast immer, obwohl es dafür überwiegend synthetische Bilder gesehen hat. Die Zusatzzeichen sind die schwierigere Aufgabe. Der Abstand zwischen Micro- und Makro-F1 zeigt, dass häufige Klassen gut und seltene schlecht erkannt werden (Abschnitt 5.5).
 
@@ -232,28 +245,28 @@ Eine frühere Lernkurve ohne Pfeil-Oversampling und ohne die nachgeladenen selte
 
 | Zusatzzeichen | echte Bilder | Testbilder | F1 |
 |---|---|---|---|
-| LKW, Bus, Anhänger | 317 | 174 | 0,99 |
-| PKW | 138 | 75 | 0,99 |
+| LKW, Bus, Anhänger | 317 | 174 | 1,00 |
+| PKW | 138 | 75 | 0,97 |
 | Rad frei | 191 | 158 | 0,98 |
 | Schwerbehinderte | 128 | 49 | 0,97 |
 | LKW | 151 | 52 | 0,89 |
 | Pfeil rechts | 73 | 9 | 0,89 |
-| Bus frei | 109 | 22 | 0,81 |
+| Bus frei | 109 | 22 | 0,88 |
 | Pfeil links | 38 | 7 | 0,73 |
-| Länge einer Strecke | 103 | 23 | 0,72 |
-| Bus | 132 | 41 | 0,66 |
+| Länge einer Strecke | 103 | 23 | 0,81 |
+| Bus | 132 | 41 | 0,67 |
 | Pfeile beidseitig | 20 | 9 | 0,62 |
-| Entfernung | 38 | 12 | 0,59 |
+| Entfernung | 38 | 12 | 0,48 |
 | Bei Nässe | 77 | 4 | 1,00 |
-| Straßenbahn | 32 | 2 | 0,50 |
-| Abschleppen | 23 | 7 | 0,00 |
-| Umweltzone frei | 31 | 1 | 0,00 |
+| Straßenbahn | 32 | 2 | 0,24 |
+| Abschleppen | 23 | 7 | 0,60 |
+| Umweltzone frei | 31 | 1 | 1,00 |
 | Text (Anlieger frei u. a.) | 5 | 7 | 0,00 |
 | Zeitangabe | 3 | 1 | 0,00 |
 
-Häufige Zusatzzeichen liegen nahe 1, seltene bei 0. Das gezielte Nachladen (Abschnitt 3.4) hat Makro-F1 von 0,54 auf 0,64 gehoben: „Bei Nässe“ wird jetzt erkannt, „Straßenbahn“ teilweise. „Abschleppen“ erkennt das Netz noch nicht: Alle sieben Testbilder liest es als „PKW frei“ (Wahrscheinlichkeit 0,6–0,8), weil das Piktogramm des Abschleppwagens ein Auto enthält und „PKW frei“ rund fünfmal so viele Trainingsbilder hat. Abschleppen liegt dabei mit 0,2–0,35 knapp darunter. Bei „Bus“ fiel F1 mit den neuen Daten von 0,82 auf 0,66. Mit einem bis neun Testbildern je seltener Klasse sind alle Werte dieser Klassen nur Tendenzen.
+F1 des Endmodells `endmodell_synth`; die Abbildung zeigt noch das vorherige Modell. Häufige Zusatzzeichen liegen nahe 1, seltene streuen stark. Das gezielte Nachladen (Abschnitt 3.4) hat Makro-F1 von 0,54 auf 0,64 gehoben, synthetische Bilder zusammen mit häufigerem Ziehen seltener Klassen auf 0,70. „Abschleppen“ (ohne synthetische Vorlage) steigt dabei von 0,00 auf 0,60. Das vorherige Modell las alle sieben Testbilder als „PKW frei“ (Wahrscheinlichkeit 0,6–0,8), weil das Piktogramm des Abschleppwagens ein Auto enthält und „PKW frei“ rund fünfmal so viele Trainingsbilder hat. Abschleppen liegt dabei mit 0,2–0,35 knapp darunter. „Umweltzone frei“ ist nach der Label-Korrektur richtig, „Entfernung“ und „Straßenbahn“ fallen. Mit einem bis neun Testbildern je seltener Klasse sind alle Werte dieser Klassen nur Tendenzen.
 
-**Mehrere Zusatzzeichen untereinander:** Der Zusatz-Kopf ist Multi-Label und kann mehrere Zeichen gleichzeitig ausgeben. Praktisch gelingt das kaum: Von den 19 Testbildern mit zwei oder mehr Zusatzzeichen ist keines exakt richtig, von den 38 Einzelzeichen darin erkennt das Modell 11. Meist findet es nur das häufigere Zeichen, etwa „Länge einer Strecke“ ohne das Textschild darunter. Im Training haben nur 80 von 4.638 echten Ausschnitten (1,7 %) mehrere Zusatzzeichen, und das zweite Zeichen gehört oft zu einer seltenen Klasse. Seit dieser Analyse misst die Auswertung beides eigens (`mehrfach_exakt`, `mehrfach_einzel_erkannt`), und solche Ausschnitte können im Training häufiger gezogen werden (`--mehrfach-faktor`). Ein Lauf, der sie zusammen mit den seltenen Klassen fünfmal so oft zieht, erkennt 14 statt 11 der 38 Einzelzeichen, aber weiterhin kein Bild exakt, und verliert insgesamt 3,1 Punkte bei der Zielgruppe (Abschnitt 5.6). Häufigeres Ziehen derselben wenigen Bilder ersetzt keine zusätzlichen Beispiele.
+**Mehrere Zusatzzeichen untereinander:** Der Zusatz-Kopf ist Multi-Label und kann mehrere Zeichen gleichzeitig ausgeben. Praktisch gelingt das kaum: Von den 19 Testbildern mit zwei oder mehr Zusatzzeichen hat das vorherige Modell keines exakt richtig und 11 der 38 Einzelzeichen erkannt, das Endmodell eines exakt und 16 Einzelzeichen. Meist findet es nur das häufigere Zeichen, etwa „Länge einer Strecke“ ohne das Textschild darunter. Im Training haben nur 80 von 4.638 echten Ausschnitten (1,7 %) mehrere Zusatzzeichen, und das zweite Zeichen gehört oft zu einer seltenen Klasse. Seit dieser Analyse misst die Auswertung beides eigens (`mehrfach_exakt`, `mehrfach_einzel_erkannt`), und solche Ausschnitte können im Training häufiger gezogen werden (`--mehrfach-faktor`). Ein Lauf, der sie zusammen mit den seltenen Klassen fünfmal so oft zieht, erkennt 14 statt 11 der 38 Einzelzeichen, aber weiterhin kein Bild exakt, und verliert insgesamt 3,1 Punkte bei der Zielgruppe (Abschnitt 5.6). Häufigeres Ziehen derselben wenigen Bilder ersetzt keine zusätzlichen Beispiele.
 
 **Pfeile:** Eine Verwechslungsmatrix der Pfeil-Klassen (`scripts/auswertung/verwechslung_pfeile.py`) zeigte, dass Pfeile kaum mit anderen Pfeilen verwechselt, sondern übersehen werden: Das Modell sagt „kein Pfeil“. Seit Pfeilbilder fünfmal so oft gezogen werden, erkennt es 16 statt 9 der 25 Pfeile im Test, ohne dass die Gesamtwerte sinken.
 
@@ -265,10 +278,24 @@ Häufige Zusatzzeichen liegen nahe 1, seltene bei 0. Das gezielte Nachladen (Abs
 | seltene Klassen gezielt nachladen | Makro-F1 0,54 → 0,64, Zielgruppe 93,6 → 94,5 % | geholfen |
 | Pfeilbilder 5-mal so oft ziehen | 16 statt 9 von 25 Pfeilen erkannt, exakt unverändert | geholfen |
 | zusätzlich seltene Klassen und mehrere Zusatzschilder 5-mal so oft ziehen | Zielgruppe 94,5 → 91,4 %, Makro-F1 0,64 → 0,61, mehrere Zusatzschilder weiter 0 von 19 exakt | geschadet |
+| synthetische Zusatzbilder (Anteil 20 %) zum Oversampling dazu | gegenüber dem gleichen Lauf ohne synthetische Bilder: Zielgruppe 91,4 → 93,4 %, Makro-F1 0,61 → 0,70 | geholfen |
 | eigene Entscheidungsschwelle je Klasse (auf der Validierung gesucht) | Zusatz exakt 86,5 → 71,9 %, Makro-F1 0,56 → 0,55 | geschadet |
 | höchstens 300 Ausschnitte ohne Zusatzzeichen | exakt +0,9, Zielgruppe +0,6 Punkte, im Bereich der Seed-Streuung | nichts gebracht |
 
 Die Schwellen je Klasse (`scripts/auswertung/schwellen_je_klasse.py`) passten sich auf der Validierung an wenige Beispiele seltener Klassen an und übertrugen sich nicht auf den Test. Mehr passende echte Daten halfen in diesem Projekt mehr als jede Feineinstellung.
+
+### 5.7 Synthetische Zusatzbilder: ersetzen oder ergänzen?
+
+Drei Varianten mit je drei Seeds (42, 1, 2) und 8 Epochen, sonst gleiche Einstellungen: **nur echt** (bisheriges Vorgehen), **echt + synthetisch** (synthetische Bilder machen 20 % jeder Epoche aus) und **nur synthetisch** (echte Ausschnitte nur ohne Zusatzzeichen). Um den Testsatz für das Endmodell unberührt zu lassen, wurden acht Regionen ganz aus dem Training genommen (Essen, Krefeld, Bonn, Magdeburg, Regensburg und das Sauerland, 507 echte Ausschnitte) und nur dort gemessen. Mittelwert ± Standardabweichung über die Seeds:
+
+| | nur echt | echt + synthetisch | nur synthetisch |
+|---|---|---|---|
+| Zusatzzeichen exakt | 84,0 ± 1,7 % | 84,4 ± 0,2 % | 70,8 ± 0,9 % |
+| Zusatzzeichen Makro-F1 | 0,57 ± 0,03 | 0,61 ± 0,01 | 0,34 ± 0,04 |
+| Zielgruppe richtig (n = 138) | 77,5 ± 3,3 % | 81,4 ± 2,1 % | 47,3 ± 5,6 % |
+| Hauptschild richtig | 96,2 % | 96,9 % | 96,8 % |
+
+Synthetische Bilder **ersetzen** echte nicht: Ohne echte Bilder mit Zusatzzeichen erkennt das Netz einfache Piktogramme wie „LKW, Bus, Anhänger“ (F1 0,87), „Rad frei“ (0,88) und „Umweltzone frei“ (0,78), Pfeile, Zahlen und Text aber kaum („Pfeil rechts“ 0,05, „Länge einer Strecke“ 0,00). Als **Ergänzung** helfen sie leicht: Die Zielgruppe ist in allen drei Seeds besser, der Makro-F1 in zwei von drei, und die Ergebnisse streuen weniger. Beim exakten Treffer liegt der Unterschied im Bereich der Streuung. Deshalb wurde das Endmodell (Abschnitt 5.2) mit synthetischen Bildern trainiert; diese Entscheidung fiel vor dem Blick auf den Testsatz.
 
 ---
 
@@ -293,25 +320,25 @@ Die Vorhersagelogik (`src/demo/vorhersage.py`) ist von der Oberfläche getrennt 
 ## 7 Diskussion und Grenzen
 
 - **Kleine Testmengen bei seltenen Klassen:** Abschleppen, Umweltzone, Text, Zeitangabe, Straßenbahn und Bei Nässe haben im Test ein bis sieben Beispiele. Ihre F1-Werte sind Tendenzen, ein einzelnes Bild ändert sie stark.
-- **Einzelne Läufe:** Modell A und die Stufe „alle“ der Lernkurve beruhen auf je einem Lauf. Die Seed-Wiederholungen der übrigen Stufen zeigen eine Streuung von höchstens 1,3 Punkten bei der Zielgruppe und 1,7 Punkten beim exakten Zusatz; Unterschiede in dieser Größe zwischen einzelnen Läufen sind nicht belastbar.
+- **Einzelne Läufe:** Das Endmodell und die Stufe „alle“ der Lernkurve beruhen auf je einem Lauf. Die Seed-Wiederholungen der übrigen Stufen zeigen eine Streuung von höchstens 1,3 Punkten bei der Zielgruppe und 1,7 Punkten beim exakten Zusatz; Unterschiede in dieser Größe zwischen einzelnen Läufen sind nicht belastbar.
 - **Ungeprüfte Trainingslabels:** Im Training stammen die meisten Zusatzzeichen-Labels ungeprüft von Mapillary. Fehler darin begrenzen, was das Modell lernen kann; der Test ist dagegen vollständig geprüft.
 - **Hauptschild-Labels im Test:** 138 Hauptschild-Labels im Test hat ein KI-Assistent ergänzt, nicht ein Mensch. Fehler darin würden die Hauptschild-Genauigkeit verfälschen; eine Stichprobe von Hand steht noch aus.
 - **Region:** Getestet wurde nur in Nordrhein-Westfalen. Schilder anderer Bundesländer sind in Training und Validierung enthalten, ein Test dort fehlt.
-- **Mehrere Zusatzschilder:** Gestapelte Zusatzschilder erkennt das Modell fast nie vollständig (0 von 19 Testbildern exakt), weil sie im Training selten sind (Abschnitt 5.5).
+- **Mehrere Zusatzschilder:** Gestapelte Zusatzschilder erkennt das Modell fast nie vollständig (1 von 19 Testbildern exakt), weil sie im Training selten sind (Abschnitt 5.5).
 - **Ausschnitte statt ganzer Fotos:** Das Modell erwartet einen Ausschnitt des Schildmasts. Im Demonstrator wählt der Mensch diesen Ausschnitt; eine Detektion im ganzen Foto ist nicht Teil des Projekts.
 - **Regeltabelle:** Die Tabelle nach StVO deckt die 26 Klassen ab; seltene Sonderfälle (Kombinationen mehrerer Einschränkungen, Text-Zusatzzeichen) fallen unter „andere“ oder „Text“ und werden als unklar markiert.
-- **Synthetische Daten:** E1 zeigt, dass Synset für das Hauptschild weitgehend reicht. Für das Zusatzzeichen reicht es nicht, weil das Zusatzschild in den Synset-Ausschnitten abgeschnitten ist; das ist eine Eigenschaft des Datensatzes, nicht des Ansatzes.
+- **Synthetische Daten:** E1 zeigt, dass Synset für das Hauptschild weitgehend reicht. Für das Zusatzzeichen reicht Synset nicht, weil das Zusatzschild abgeschnitten ist. Eigene synthetische Zusatzbilder ergänzen echte Fotos, ersetzen sie aber nicht (Abschnitt 5.7). Für „Gefahrgut“ gibt es keine echten Fotos; ob das Netz es allein aus synthetischen Bildern lernt, lässt sich nicht messen.
 
 ---
 
 ## 8 Fazit und Ausblick
 
-Ein Multi-Task-Netz mit maskiertem Verlust verbindet synthetische Bilder für das Hauptschild mit wenigen echten Bildern für das Zusatzzeichen. Auf echten Testfotos aus fremden Regionen erkennt es das Hauptschild zu 98 % und leitet bei knapp 95 % der relevanten Schilder die richtige Zielgruppe ab. Die Lernkurve beantwortet die Forschungsfrage: Ab etwa 100 echten Bildern je Zusatzzeichen stimmt die Zielgruppe in rund 94 % der Fälle, mit 50 Bildern sind es bereits rund 92 %, ohne echte Bilder 0 %. Gezielt nachgeladene echte Fotos haben mehr gebracht als Änderungen an Schwellen oder Klassengewichten.
+Ein Multi-Task-Netz mit maskiertem Verlust verbindet synthetische Bilder für das Hauptschild mit wenigen echten Bildern für das Zusatzzeichen. Auf echten Testfotos aus fremden Regionen erkennt es das Hauptschild zu 98 % und leitet bei rund 93 % der relevanten Schilder die richtige Zielgruppe ab. Die Lernkurve beantwortet die Forschungsfrage: Ab etwa 100 echten Bildern je Zusatzzeichen stimmt die Zielgruppe in rund 94 % der Fälle, mit 50 Bildern sind es bereits rund 92 %, ohne echte Bilder 0 %. Gezielt nachgeladene echte Fotos haben mehr gebracht als Änderungen an Schwellen oder Klassengewichten. Synthetische Zusatzbilder ergänzen sie und verbessern vor allem seltene Klassen, ersetzen echte Fotos aber nicht.
 
 Nächste Schritte:
 
-- seltene Klassen wie Abschleppen stärker gewichten oder häufiger ziehen, damit sie nicht in „PKW frei“ aufgehen,
-- Modell A und die Stufe 100 der Lernkurve mit weiteren Seeds absichern,
+- synthetische Bilder für Pfeile, Zahlen und Text realistischer machen, weil diese bisher am schlechtesten übertragen werden,
+- das Endmodell und die Stufe 100 der Lernkurve mit weiteren Seeds absichern,
 - Text-Zusatzzeichen mit einer Texterkennung lesen statt als eine Klasse zu behandeln,
 - Schildmasten direkt im ganzen Foto finden, damit der Demonstrator ohne manuelles Umrahmen auskommt.
 
@@ -328,12 +355,14 @@ Nächste Schritte:
 | Labels prüfen | `python scripts/daten/review_crops.py` (mit `--klassen` nur bestimmte Klassen) |
 | Hauptschilder nachlabeln | `python scripts/daten/hauptschild_nachlabeln.py`, Vorschläge: `python scripts/daten/hauptschild_auto.py --eichen` |
 | Daten für Colab packen | `python scripts/daten/pack_colab_data.py` → `data/colab_daten.zip` nach Google Drive |
+| synthetische Zusatzbilder | `python scripts/daten/synset_auswahl.py`, dann `python scripts/daten/synthetische_zusatzbilder.py --je-klasse 600 --keins 3000` |
 | Training und E4 | `notebooks/train_multitask_colab.ipynb`, Abschnitte 1–10 |
+| Versuch synthetische Bilder und Endmodell | dasselbe Notebook, Abschnitte 11 und 12 |
 | E1 | `python scripts/auswertung/experiment_e1.py` |
 | Tests | `python -m pytest tests` |
 | Demonstrator | `python scripts/demo/webapp.py` |
 
-Rohergebnisse (JSON, Logs, Verlaufskurven, ohne Gewichte) liegen lokal in `multitask_ergebnisse/`: `multitask_selten` (Modell A), `e1`, `e4_pfeile`, `e4_pfeile_seed1`, `e4_pfeile_seed2`.
+Rohergebnisse (JSON, Logs, Verlaufskurven, ohne Gewichte) liegen lokal in `multitask_ergebnisse/`: `endmodell_synth` (Endmodell), `multitask_selten` (vorheriges Modell), `e1`, `e4_pfeile`, `e4_pfeile_seed1`, `e4_pfeile_seed2`.
 
 ---
 
@@ -354,5 +383,7 @@ Rohergebnisse (JSON, Logs, Verlaufskurven, ohne Gewichte) liegen lokal in `multi
 [7] T.-Y. Lin, P. Goyal, R. Girshick, K. He und P. Dollár, „Focal loss for dense object detection,“ in *Proc. IEEE ICCV*, 2017, S. 2999–3007, doi: 10.1109/ICCV.2017.324.
 
 [8] R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh und D. Batra, „Grad-CAM: Visual explanations from deep networks via gradient-based localization,“ in *Proc. IEEE ICCV*, 2017, S. 618–626, doi: 10.1109/ICCV.2017.74.
+
+[9] Wikimedia Commons, amtliche Vorlagen der Zusatzzeichen nach VzKat als SVG (66 Dateien, gemeinfrei; Liste in `configs/zusatz_vorlagen.json`). [Online]. Verfügbar: https://commons.wikimedia.org. Zugriff: 15.12.2026.
 
 Bibliografische Angaben geprüft über Crossref am 05.12.2026.

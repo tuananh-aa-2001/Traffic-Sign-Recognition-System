@@ -12,7 +12,7 @@ Ein Verkehrszeichen gilt oft nur zusammen mit seinem Zusatzzeichen: „Überholv
 
 ---
 
-## Stand (06.12.2026)
+## Stand (18.12.2026)
 
 Ausführlich im Projektbericht [`docs/bericht.md`](docs/bericht.md).
 
@@ -20,11 +20,12 @@ Ausführlich im Projektbericht [`docs/bericht.md`](docs/bericht.md).
 |---|---|
 | GTSRB-Baseline (ResNet-18, 43 Klassen) | fertig: 99,36 % auf dem GTSRB-Testset, 17 ms je Schild auf der Laptop-CPU ([Details](docs/gtsrb_baseline.md)) |
 | Echte Fotos (Mapillary) | 3.921 Ausschnitte Training, 717 Validierung, 651 Test (Aachen/Eifel/Köln, alle von Hand geprüft); seltene Zusatzzeichen gezielt nachgeladen |
-| Modell A (`multitask_selten`) | Zielgruppe richtig 94,5 %, Zusatzzeichen Makro-F1 0,64 auf dem echten Test ([Ergebnisse](#ergebnisse)) |
+| Modell A (`endmodell_synth`) | Zielgruppe richtig 93,4 %, Zusatzzeichen Makro-F1 0,70 auf dem echten Test, mit synthetischen Zusatzbildern trainiert ([Ergebnisse](#ergebnisse)) |
+| Synthetische Zusatzbilder | 18.600 Bilder für 26 Zusatzzeichen aus amtlichen Vorlagen; als Ergänzung leicht besser und stabiler, als Ersatz für echte Fotos deutlich schlechter (3 Varianten × 3 Seeds) |
 | E1 (Synset gegen GTSRB) | fertig: Synset-Modell verliert auf GTSRB 6,5 Pp., GTSRB-Modell auf Synset 13 Pp. |
 | E4 Lernkurve | fertig (3 Seeds): ab etwa 100 echten Bildern je Zusatzzeichen ist die Kurve flach, Zielgruppe richtig rund 94 % |
 | Demonstrator | Web-App (FastAPI + eigene Oberfläche) mit Regel, Zielgruppe und Grad-CAM, [Abschnitt 8](#8-demonstrator) |
-| Weitere Läufe | Oversampling seltener Klassen und gestapelter Zusatzschilder (`multitask_selten5`): schlechter (Zielgruppe 91,4 %), Modell A bleibt `multitask_selten`; neue Klasse „Radverkehr beide Richtungen“ im Datensatz |
+| Weitere Läufe | Oversampling seltener Klassen und gestapelter Zusatzschilder allein (`multitask_selten5`): schlechter (Zielgruppe 91,4 %); vorheriges Modell A `multitask_selten`: Zielgruppe 94,5 %, Makro-F1 0,64 |
 | Präsentationen | Zwischenpräsentation 15.12.2026 (`praesentationen/02_…`), Entwurf Abschlusspräsentation (`praesentationen/03_…`) |
 
 ---
@@ -37,6 +38,7 @@ Ausführlich im Projektbericht [`docs/bericht.md`](docs/bericht.md).
 | Mapillary, gezielte Suche in 66 deutschen Städten | bis 150 Fotos je Zusatzzeichen mit Zielgruppe | welches Zusatzzeichen | CC BY-SA 4.0 |
 | Mapillary, 21 Regionen in NRW | 654 Fotos | **Test:** Aachen, Eifel, Köln; übrige Regionen Training/Validierung | CC BY-SA 4.0 |
 | GTSRB | 51.800 echte Ausschnitte, 43 Klassen | Baseline, Vergleich synthetisch gegen echt beim Hauptschild | – |
+| Synthetische Zusatzbilder (eigener Generator) | 18.600 Bilder: Synset-Hauptschild + amtliche Vorlage des Zusatzzeichens auf echtem Hintergrund | welches Zusatzzeichen, ergänzend | Vorlagen gemeinfrei (Wikimedia Commons), Hauptschilder CC BY 4.0 |
 
 **Warum echte Fotos fürs Zusatzzeichen?** Die Synset-Ausschnitte sind auf das Hauptschild zugeschnitten. In einer Stichprobe von 170 Bildern mit Zusatzschild war dieses jedes Mal am unteren Bildrand abgeschnitten; sichtbar ist im Median ein Streifen von 0,30 Hauptschildhöhen. Per Augenschein war das Zusatzzeichen nur in 9 von 42 Bildern erkennbar, bei Zusatzzeichen mit Zielgruppe in 1 von 16. Synset lehrt also, *ob* ein Zusatzschild da ist, kaum aber *welches*.
 
@@ -156,7 +158,7 @@ Trainiert A je Stufe neu mit höchstens 0 / 25 / 50 / 100 / 150 / allen echten T
 
 ```powershell
 .\venv\Scripts\python scripts/demo/webapp.py                   # öffnet http://127.0.0.1:8000
-.\venv\Scripts\python scripts/demo/webapp.py --modell <Ordner>/multitask_selten/modell.pth --port 8000
+.\venv\Scripts\python scripts/demo/webapp.py --modell models/multitask_selten/modell.pth --port 8000   # vorheriges Modell
 ```
 
 Web-App mit FastAPI-Backend (`src/demo/webapp.py`) und eigener Oberfläche (`src/demo/web/`), läuft lokal auf der CPU und ohne Internet: Foto laden oder hineinziehen, den Schildmast mit der Maus umrahmen, „Erkennen“. Der Browser schneidet den Rahmen aus und schickt nur den Ausschnitt an `POST /api/erkennen`. Ausgabe: die drei wahrscheinlichsten Hauptschilder, Zusatzschild ja/nein, Zusatzzeichen ab 50 %, die Regel nach der StVO-Tabelle (gilt für / ausgenommen / nicht betroffen) und eine Grad-CAM-Heatmap. Bei unsicheren Ergebnissen erscheint ein Hinweis. Unten Beispiele aus dem echten Testsatz, je eins pro Zusatzzeichen; bei einem Beispiel steht das Label daneben. Das Modell erwartet Ausschnitte, keine ganzen Straßenfotos. Logik in `src/demo/vorhersage.py`, Tests in `tests/test_demo.py` und `tests/test_webapp.py`. Die ältere Gradio-Fassung `scripts/demo/app.py` läuft weiterhin.
@@ -179,17 +181,27 @@ Umfang am 20.11.2026 gekürzt: Kern sind E1 und E4, E4 beantwortet die Forschung
 
 Rohdaten: [`multitask_ergebnisse/`](multitask_ergebnisse/) (JSON, Logs, Verlaufskurven; Gewichte nicht im Repo).
 
-**Modell A** (`multitask_selten`, mit Pfeil-Oversampling und nachgeladenen seltenen Klassen), echter Test (Aachen, Eifel, Köln), bestes Modell aus Epoche 12 von 15:
+**Modell A** (`endmodell_synth`: nachgeladene seltene Klassen, Oversampling von Pfeilen, seltenen Klassen und mehreren Zusatzschildern, dazu 20 % synthetische Zusatzbilder je Epoche), echter Test (Aachen, Eifel, Köln), bestes Modell aus Epoche 14 von 15. In Klammern das vorherige Modell `multitask_selten`:
 
 | Kennzahl | Wert |
 |---|---|
-| Hauptschild richtig (n = 620) | 98,2 % |
-| Zusatzschild vorhanden richtig (n = 651) | 99,7 % |
-| alle Zusatzzeichen exakt (n = 651) | 86,2 % |
-| Zielgruppe richtig (n = 560) | 94,5 % |
-| Zusatzzeichen Micro-/Makro-F1 | 0,91 / 0,64 |
+| Hauptschild richtig (n = 619) | 98,4 % (98,2 %) |
+| Zusatzschild vorhanden richtig (n = 650) | 99,4 % (99,7 %) |
+| alle Zusatzzeichen exakt (n = 650) | 85,8 % (86,2 %) |
+| Zielgruppe richtig (n = 560) | 93,4 % (94,5 %) |
+| Zusatzzeichen Micro-/Makro-F1 | 0,91 / 0,70 (0,91 / 0,64) |
 
-Häufige Zusatzzeichen (LKW/Bus/Anhänger, PKW, Rad frei, Schwerbehinderte) erreichen F1 ≥ 0,97. Gezieltes Nachladen seltener Zusatzzeichen hob den Makro-F1 von 0,54 auf 0,64 („Bei Nässe“ von 0 auf 1,0); „Abschleppen“ wird weiter mit „PKW frei“ verwechselt. Mehrere Zusatzschilder untereinander sind die größte Schwäche: 0 von 19 exakt, 11 von 38 Einzelzeichen erkannt. Eigene Schwellen je Klasse haben geschadet, eine Begrenzung der Ausschnitte ohne Zusatzzeichen nichts gebracht (Bericht, Abschnitt 5.6).
+Häufige Zusatzzeichen (LKW/Bus/Anhänger, PKW, Rad frei, Schwerbehinderte) erreichen F1 ≥ 0,97. Gezieltes Nachladen seltener Zusatzzeichen hob den Makro-F1 von 0,54 auf 0,64, synthetische Bilder zusammen mit Oversampling auf 0,70 („Abschleppen“ von 0 auf 0,60). Mehrere Zusatzschilder untereinander bleiben die größte Schwäche: 1 von 19 exakt, 16 von 38 Einzelzeichen erkannt.
+
+**Synthetische Zusatzbilder**, gemessen auf 507 Ausschnitten aus acht zurückgehaltenen Regionen, 3 Seeds (Bericht, Abschnitt 5.7):
+
+| | nur echt | echt + synthetisch | nur synthetisch |
+|---|---|---|---|
+| Zusatzzeichen exakt | 84,0 % | 84,4 % | 70,8 % |
+| Makro-F1 | 0,57 | 0,61 | 0,34 |
+| Zielgruppe richtig | 77,5 % | 81,4 % | 47,3 % |
+
+Als Ersatz reichen gezeichnete Zusatzzeichen nicht (Pfeile, Zahlen, Text fast nie erkannt), als Ergänzung helfen sie leicht. Eigene Schwellen je Klasse haben geschadet, eine Begrenzung der Ausschnitte ohne Zusatzzeichen nichts gebracht (Bericht, Abschnitt 5.6).
 
 **E1**, ResNet-18 (48×48) auf den 43 gemeinsamen Klassen, Accuracy (Makro-F1):
 
@@ -288,3 +300,4 @@ Nur lokal (in `.gitignore`): `real_world_mapillary/`, `crops/`, `data/`, `models
 4. T.-Y. Lin, P. Goyal, R. Girshick, K. He und P. Dollár, „Focal loss for dense object detection,“ in *Proc. IEEE ICCV*, 2017, S. 2999–3007, doi: 10.1109/ICCV.2017.324.
 5. R. R. Selvaraju et al., „Grad-CAM: Visual explanations from deep networks via gradient-based localization,“ in *Proc. IEEE ICCV*, 2017, S. 618–626, doi: 10.1109/ICCV.2017.74.
 6. Mapillary, Straßenfotos verschiedener Nutzer (Urheber je Bild in `real_world_mapillary/labels.csv`), Lizenz CC BY-SA 4.0, https://www.mapillary.com. Zugriff: 18.11.2026.
+7. Wikimedia Commons, amtliche Vorlagen der Zusatzzeichen nach VzKat als SVG (66 Dateien, gemeinfrei; Liste in `configs/zusatz_vorlagen.json`). [Online]. Verfügbar: https://commons.wikimedia.org. Zugriff: 15.12.2026.
