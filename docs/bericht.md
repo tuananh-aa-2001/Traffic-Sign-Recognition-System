@@ -288,14 +288,16 @@ Die Schwellen je Klasse (`scripts/auswertung/schwellen_je_klasse.py`) passten si
 
 Drei Varianten mit je drei Seeds (42, 1, 2) und 8 Epochen, sonst gleiche Einstellungen: **nur echt** (bisheriges Vorgehen), **echt + synthetisch** (synthetische Bilder machen 20 % jeder Epoche aus) und **nur synthetisch** (echte Ausschnitte nur ohne Zusatzzeichen). Um den Testsatz für das Endmodell unberührt zu lassen, wurden acht Regionen ganz aus dem Training genommen (Essen, Krefeld, Bonn, Magdeburg, Regensburg und das Sauerland, 507 echte Ausschnitte) und nur dort gemessen. Mittelwert ± Standardabweichung über die Seeds:
 
-| | nur echt | echt + synthetisch | nur synthetisch |
-|---|---|---|---|
-| Zusatzzeichen exakt | 84,0 ± 1,7 % | 84,4 ± 0,2 % | 70,8 ± 0,9 % |
-| Zusatzzeichen Makro-F1 | 0,57 ± 0,03 | 0,61 ± 0,01 | 0,34 ± 0,04 |
-| Zielgruppe richtig (n = 138) | 77,5 ± 3,3 % | 81,4 ± 2,1 % | 47,3 ± 5,6 % |
-| Hauptschild richtig | 96,2 % | 96,9 % | 96,8 % |
+| | nur echt | echt + synthetisch | nur synthetisch | nur synthetisch, v2 |
+|---|---|---|---|---|
+| Zusatzzeichen exakt | 84,0 ± 1,7 % | 84,4 ± 0,2 % | 70,8 ± 0,9 % | 72,7 ± 0,2 % |
+| Zusatzzeichen Makro-F1 | 0,57 ± 0,03 | 0,61 ± 0,01 | 0,34 ± 0,04 | 0,40 ± 0,03 |
+| Zielgruppe richtig (n = 138) | 77,5 ± 3,3 % | 81,4 ± 2,1 % | 47,3 ± 5,6 % | 51,2 ± 1,1 % |
+| Hauptschild richtig | 96,2 % | 96,9 % | 96,8 % | 97,4 % |
 
 Synthetische Bilder **ersetzen** echte nicht: Ohne echte Bilder mit Zusatzzeichen erkennt das Netz einfache Piktogramme wie „LKW, Bus, Anhänger“ (F1 0,87), „Rad frei“ (0,88) und „Umweltzone frei“ (0,78), Pfeile, Zahlen und Text aber kaum („Pfeil rechts“ 0,05, „Länge einer Strecke“ 0,00). Als **Ergänzung** helfen sie leicht: Die Zielgruppe ist in allen drei Seeds besser, der Makro-F1 in zwei von drei, und die Ergebnisse streuen weniger. Beim exakten Treffer liegt der Unterschied im Bereich der Streuung. Deshalb wurde das Endmodell (Abschnitt 5.2) mit synthetischen Bildern trainiert; diese Entscheidung fiel vor dem Blick auf den Testsatz.
+
+Danach wurde der Generator verbessert (v2): Entfernungs- und Längenschilder tragen wechselnde Zahlen in einer DIN-ähnlichen Schrift, die blassen Synset-Hauptschilder werden kräftiger gefärbt, und die Bilder sind fast so scharf wie echte Ausschnitte (Median der Laplace-Varianz 70 → 311, echt 418). „Nur synthetisch“ mit v2 (letzte Spalte) gewinnt 2 Punkte beim exakten Treffer und 4 bei der Zielgruppe, vor allem bei „Krafträder“ (F1 0,11 → 0,32), „Pfeile beidseitig“ (0,31 → 0,53) und „Schwerbehinderte“ (0,00 → 0,44). Zahlen bleiben schwach („Länge einer Strecke“ 0,12, „Entfernung“ 0,23), „Pfeil rechts“ unverändert bei 0,05, „PKW frei“ fällt von 0,49 auf 0,28. Der Abstand zu echten Bildern bleibt also groß; das Ergebnis „ergänzen statt ersetzen“ ändert sich nicht.
 
 ---
 

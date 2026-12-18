@@ -196,7 +196,36 @@ def kraeftiger(rng, haupt):
     return np.clip(mitte + (rgb - mitte) * rng.uniform(0.95, 1.1), 0, 255)
 
 
-def erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit):
+def waehle_vorlage(rng, klasse):
+    """Vorlage der Klasse nach ihrem Anteil, Zahlenschilder meist mit neuer Zahl (BGRA)."""
+    vname = "1000-20" if klasse == "keins" else str(rng.choice(list(KLASSEN[klasse]), p=np.array(list(KLASSEN[klasse].values())) / sum(KLASSEN[klasse].values())))
+    return zahlschild(rng, vname) if vname in ZAHL_VORLAGEN and rng.random() < 0.85 else vorlage(vname)
+
+
+def zusatzplatte(rng, v, zb, hell, schwarz):
+    """Vorlage v in Breite zb, im Licht des Hauptschilds: (Farbe, Alpha)."""
+    zh = round(zb * v.shape[0] / v.shape[1])
+    v = cv2.resize(v, (zb, zh), interpolation=cv2.INTER_AREA)
+    z = v[..., :3].astype(np.float32) / 255
+    z = schwarz + z * (np.maximum(hell, schwarz + 30) - schwarz)
+    z *= (1 + 0.05 * rauschen(rng, zb, zh, 3) - 0.05 * np.clip(rauschen(rng, zb, zh, 14), 0, 2))[..., None]
+    return np.clip(z, 0, 255), v[..., 3]
+
+
+BEGLEITER = ["Pfeil rechts", "Pfeil links", "Pfeile beidseitig", "Länge einer Strecke", "Entfernung", "Zeitangabe",
+             "Text (Anlieger frei u. a.)"]                         # typische zweite Schilder an echten Masten
+PAARE = {}                                                         # Klasse -> Counter der echten Partner (main)
+
+
+def partner(rng, klasse):
+    """Zweites Zusatzzeichen: halb wie an echten Masten, halb ein typischer Begleiter."""
+    echt = {k: n for k, n in PAARE.get(klasse, {}).items() if k != klasse}
+    if echt and rng.random() < 0.5:
+        return str(rng.choice(list(echt), p=np.array(list(echt.values())) / sum(echt.values())))
+    return str(rng.choice([k for k in BEGLEITER if k != klasse]))
+
+
+def erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit, stapel=0.0):
     name, haupt, maske, dreieck = schilder.ziehen(rng, haeufigkeit)
     hh = round(H * haupt.shape[0] / haupt.shape[1])
     haupt = cv2.resize(haupt, (H, hh), interpolation=cv2.INTER_CUBIC)
@@ -204,22 +233,26 @@ def erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit):
     haupt = kraeftiger(rng, haupt)
 
     ohne = klasse == "keins"
-    vname = "1000-20" if ohne else str(rng.choice(list(KLASSEN[klasse]), p=np.array(list(KLASSEN[klasse].values())) / sum(KLASSEN[klasse].values())))
-    v = zahlschild(rng, vname) if vname in ZAHL_VORLAGEN and rng.random() < 0.85 else vorlage(vname)
+    v = waehle_vorlage(rng, klasse)                                # Reihenfolge der Zufallszahlen wie synthetisch_v2
     zb = round(H * (rng.uniform(0.48, 0.68) if dreieck or haupt.shape[1] > 1.8 * haupt.shape[0] else rng.uniform(0.85, 1.05)))
-    zh = round(zb * v.shape[0] / v.shape[1])
-    v = cv2.resize(v, (zb, zh), interpolation=cv2.INTER_AREA)
     # Licht vom Hauptschild übernehmen: dessen helle Flächen geben Helligkeit und Farbstich vor
     pix = haupt[maske > 200].astype(np.float32)
     hell = pix[pix.mean(1) >= np.percentile(pix.mean(1), 85)].mean(0)
     hell = hell.mean() + 0.4 * (hell - hell.mean())               # Farbstich nur abgeschwächt übernehmen
     schwarz = float(np.percentile(pix.mean(1), 2)) * 0.7
-    z = v[..., :3].astype(np.float32) / 255
-    z = schwarz + z * (np.maximum(hell, schwarz + 30) - schwarz)
-    z *= (1 + 0.05 * rauschen(rng, zb, zh, 3) - 0.05 * np.clip(rauschen(rng, zb, zh, 14), 0, 2))[..., None]
-    z = np.clip(z, 0, 255)
+    platten, klassen = [zusatzplatte(rng, v, zb, hell, schwarz)], [klasse]
+    abstand = [0]
     if ohne:                                                       # nur Hauptschild am Mast
-        zh, zb, z, v = 0, H, None, None
+        platten, klassen, zb = [], [], H
+    elif stapel and rng.random() < stapel:                         # zweites Zusatzschild am selben Mast
+        k2 = partner(rng, klasse)
+        p2 = zusatzplatte(rng, waehle_vorlage(rng, k2), zb, hell, schwarz)
+        abstand.append(round(H * rng.uniform(0.01, 0.04)))
+        if rng.random() < 0.5:                                     # neues Schild oben oder unten
+            platten, klassen = [p2, *platten], [k2, *klassen]
+        else:
+            platten, klassen = [*platten, p2], [*klassen, k2]
+    zh = sum(z.shape[0] for z, _ in platten) + sum(abstand)
 
     # Zusammensetzen mit breitem Rand, damit die Perspektive nichts abschneidet
     rand, luft = H // 2, round(H * rng.uniform(0.01, 0.07))
@@ -238,8 +271,10 @@ def erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit):
         np.maximum(t, a, out=t)
     teil(haupt, maske, (b - H) // 2, rand)
     versatz = round(H * rng.uniform(-0.03, 0.03))
-    if not ohne:
-        teil(z, v[..., 3], (b - zb) // 2 + versatz, rand + hh + luft)
+    y = rand + hh + luft
+    for (z, a), d in zip(platten, abstand):
+        teil(z, a, (b - zb) // 2 + versatz, y + d)
+        y += d + z.shape[0]
 
     # gemeinsame Perspektive und leichte Drehung
     box = np.float32([[(b - max(H, zb)) / 2, rand], [(b + max(H, zb)) / 2, rand],
@@ -273,7 +308,7 @@ def erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit):
     bild = bild + rng.uniform(0.3, 1.0) * (bild - cv2.GaussianBlur(bild, (0, 0), rng.uniform(1.0, 2.0)))
     bild = 255 * np.clip(bild / 255, 0, 1) ** rng.uniform(0.8, 1.25) * rng.uniform(0.8, min(1.15, 250 / hell.max()))
     bild += rng.normal(0, rng.uniform(1, 5), bild.shape)
-    return name, np.clip(bild, 0, 255).astype(np.uint8)
+    return name, "|".join(klassen) or "keins", np.clip(bild, 0, 255).astype(np.uint8)
 
 
 def beschriften(bild, text, kante):
@@ -295,6 +330,8 @@ def main():
                    help="data/synset/<name>_*.npy, siehe synset_auswahl.py")
     p.add_argument("--ziel", default=os.path.join("data", "synthetisch_alle"))
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--stapel", type=float, default=0.0,
+                   help="Anteil der Bilder mit einem zweiten Zusatzschild darunter (0 = aus, wie synthetisch_v2)")
     p.add_argument("--bogen", action="store_true", help="Kontaktbogen mit den ersten 8 Bildern je Klasse")
     a = p.parse_args()
 
@@ -307,6 +344,10 @@ def main():
     groessen = [g.shape[0] for g in (imread(train[i]["crop"].replace("\\", "/")) for i in stichprobe) if g is not None]
     groessen = [g for g in groessen if g >= 60]                    # darunter ist "frei" nicht mehr lesbar
     print(f"{len(train)} Trainingsausschnitte, Höhe im Median {np.median(groessen):.0f} px")
+    for r in train:                                                # echte Paare für --stapel
+        if len(r["klassen"]) == 2 and all(k in KLASSEN and k not in NUR_UNTER for k in r["klassen"]):
+            for k, j in (r["klassen"], r["klassen"][::-1]):
+                PAARE.setdefault(k, Counter())[j] += 1
     schilder, hintergruende = Hauptschilder(a.synset_split), Hintergruende(train)
     print(f"{len(hintergruende.originale)} Hintergrundfotos, {len(set(schilder.namen))} Hauptschild-Klassen")
 
@@ -324,10 +365,10 @@ def main():
             summe, moeglich = max(1, sum(haeufigkeit.values())), NUR_UNTER.get(klasse, set(schilder.index))
             haeufigkeit = {n: haeufigkeit.get(n, 0) / summe + 1 / len(moeglich) for n in sorted(moeglich)}
             for i in range(a.keins if klasse == "keins" else a.je_klasse):
-                haupt, bild = erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit)
+                haupt, label, bild = erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit, a.stapel)
                 name = f"{datei}_{i:04d}.jpg"
                 imwrite(os.path.join(a.ziel, name), bild, int(rng.integers(70, 96)))
-                w.writerow([name, haupt, klasse])
+                w.writerow([name, haupt, label])
                 if i < 8:
                     reihe.append(beschriften(imread(os.path.join(a.ziel, name)), f"{bild.shape[1]}x{bild.shape[0]}", 192))
             if len(reihe) == 8:

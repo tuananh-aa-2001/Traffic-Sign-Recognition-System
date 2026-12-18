@@ -195,13 +195,13 @@ Häufige Zusatzzeichen (LKW/Bus/Anhänger, PKW, Rad frei, Schwerbehinderte) erre
 
 **Synthetische Zusatzbilder**, gemessen auf 507 Ausschnitten aus acht zurückgehaltenen Regionen, 3 Seeds (Bericht, Abschnitt 5.7):
 
-| | nur echt | echt + synthetisch | nur synthetisch |
-|---|---|---|---|
-| Zusatzzeichen exakt | 84,0 % | 84,4 % | 70,8 % |
-| Makro-F1 | 0,57 | 0,61 | 0,34 |
-| Zielgruppe richtig | 77,5 % | 81,4 % | 47,3 % |
+| | nur echt | echt + synthetisch | nur synthetisch | nur synthetisch, Generator v2 |
+|---|---|---|---|---|
+| Zusatzzeichen exakt | 84,0 % | 84,4 % | 70,8 % | 72,7 % |
+| Makro-F1 | 0,57 | 0,61 | 0,34 | 0,40 |
+| Zielgruppe richtig | 77,5 % | 81,4 % | 47,3 % | 51,2 % |
 
-Als Ersatz reichen gezeichnete Zusatzzeichen nicht (Pfeile, Zahlen, Text fast nie erkannt), als Ergänzung helfen sie leicht. Eigene Schwellen je Klasse haben geschadet, eine Begrenzung der Ausschnitte ohne Zusatzzeichen nichts gebracht (Bericht, Abschnitt 5.6).
+Als Ersatz reichen gezeichnete Zusatzzeichen nicht (Pfeile, Zahlen, Text fast nie erkannt), als Ergänzung helfen sie leicht. Der verbesserte Generator v2 (wechselnde Zahlen, kräftigere Farben, Schärfe wie echte Fotos) verringert den Abstand nur wenig. Eigene Schwellen je Klasse haben geschadet, eine Begrenzung der Ausschnitte ohne Zusatzzeichen nichts gebracht (Bericht, Abschnitt 5.6).
 
 **E1**, ResNet-18 (48×48) auf den 43 gemeinsamen Klassen, Accuracy (Makro-F1):
 
