@@ -423,7 +423,7 @@ s = f.neue_folie("Live-Demo",
     "der Testmasten. Zum Schluss ein Grenzfall: Bei einer seltenen Zusatzschild-Form rät das Modell nicht, sondern "
     "meldet „unsicher“.")
 bh = 4650000
-bw = int(bh * 1500 / 1095)
+bw = int(bh * 1500 / 950)
 b = f.bild(s, f"{BILDER}/webapp.png", L + (B - bw) // 2, 1300000, h=bh)
 f.anim.append((s, [[b]]))
 f.quelle(s, "python scripts/demo/webapp.py · lokal auf der CPU · Grad-CAM [8] · Fotos: [2] Mapillary, CC BY-SA 4.0")
