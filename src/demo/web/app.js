@@ -134,14 +134,14 @@ window.addEventListener("resize", zeichneNeu);
 // Datei wählen oder hineinziehen
 $("datei").addEventListener("change", (ev) => {
   const f = ev.target.files[0];
-  if (f) { markiereBeispiel(null); ladeFoto(URL.createObjectURL(f)); }
+  if (f) { eigenesFoto(URL.createObjectURL(f)); }
 });
 ["dragenter", "dragover"].forEach((t) => buehne.addEventListener(t, (ev) => { ev.preventDefault(); buehne.classList.add("ziehen"); }));
 ["dragleave", "drop"].forEach((t) => buehne.addEventListener(t, () => buehne.classList.remove("ziehen")));
 buehne.addEventListener("drop", (ev) => {
   ev.preventDefault();
   const f = ev.dataTransfer.files[0];
-  if (f && f.type.startsWith("image/")) { markiereBeispiel(null); ladeFoto(URL.createObjectURL(f)); }
+  if (f && f.type.startsWith("image/")) { eigenesFoto(URL.createObjectURL(f)); }
 });
 
 // ---------------------------------------------------------------- Schilder automatisch finden (YOLO)
@@ -193,6 +193,7 @@ async function erkennen() {
     const form = new FormData();
     form.append("bild", blob, "ausschnitt.png");
     form.append("gradcam", $("gradcam").checked);
+    form.append("ganzes_bild", !rahmen);                 // ohne Rahmen keine Texterkennung (Ladenschilder)
     const res = await fetch("/api/erkennen", { method: "POST", body: form });
     if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
     if (vorschauUrl) URL.revokeObjectURL(vorschauUrl);
@@ -315,6 +316,14 @@ function labelAktiv() {
 
 // Beispiel öffnen: ganzes Foto laden, den geprüften Mast als Rahmen vorwählen und erkennen
 let beispielNr = 0;     // zählt Klicks; ein überholter Klick (Foto lädt noch) bricht ab
+
+// eigenes Foto: ein noch ladendes Beispiel abbrechen, Label und Beispiel-Rahmen verwerfen
+function eigenesFoto(url) {
+  beispielNr++;
+  labelRahmen = null;
+  markiereBeispiel(null);
+  ladeFoto(url);
+}
 
 async function zeigeBeispiel(b, knopf = null) {
   const nr = ++beispielNr;

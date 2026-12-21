@@ -9,7 +9,8 @@ API:
   GET  /api/beispiele/{nr}/info   Beschriftung, Foto und Rahmen eines Beispiels
   GET  /api/beispiele/{nr}/foto   ganzes Straßenfoto des Beispiels (falls vorhanden)
   GET  /api/beispiele/{nr}/vorschau  verkleinertes Straßenfoto mit markiertem Schildmast für die Beispielleiste
-  POST /api/erkennen              Formular: bild (Datei), gradcam (bool) -> Erkennung, Regel, Grad-CAM als PNG
+  POST /api/erkennen              Formular: bild (Datei), gradcam (bool), ganzes_bild (bool, kein Rahmen: keine OCR)
+                                  -> Erkennung, Regel, Grad-CAM als PNG
   POST /api/finden                Formular: bild (ganzes Foto) -> Rahmen der Schildmasten (nur mit YOLO-Detektor)
 
 Der YOLO-Detektor (eine Klasse "schildmast", Gewichte models/yolo_mast.pt) ist optional: fehlen Gewichte oder
@@ -202,11 +203,11 @@ def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None, leser=None) -> F
         return {"breite": rgb.shape[1], "hoehe": rgb.shape[0], "rahmen": rahmen}
 
     @app.post("/api/erkennen")
-    async def erkennen(bild: UploadFile = File(...), gradcam: bool = Form(True)):
+    async def erkennen(bild: UploadFile = File(...), gradcam: bool = Form(True), ganzes_bild: bool = Form(False)):
         rgb = await lies_bild(bild)
         with sperre:
             e = demo.vorhersage(rgb)
-            if leser is not None and braucht_ocr(e, rgb.shape):
+            if leser is not None and braucht_ocr(e, ganzes_bild):
                 e = ergaenze(e, leser.lies(rgb),
                              lambda z, g: regel(e["haupt_klasse"], z, ist_gefahrzeichen(e["haupt_klasse"]), g))
             cam = demo.grad_cam(rgb, "zusatz" if e["zusatz"] else "haupt") if gradcam else None

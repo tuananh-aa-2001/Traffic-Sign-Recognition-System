@@ -193,4 +193,12 @@ def test_deute_faelle_aus_dem_code_review():
 
 def test_kein_ocr_auf_ganzem_strassenfoto():
     e = {"zusatz_vorhanden": 0.9, "zusatz": []}
-    assert braucht_ocr(e, (200, 100, 3)) and not braucht_ocr(e, (3000, 4000, 3))
+    assert braucht_ocr(e) and not braucht_ocr(e, ganzes_bild=True)
+
+
+def test_deute_faelle_aus_dem_zweiten_code_review():
+    assert deute(lies("Baustelle bis 2030"), "Arbeitsstelle")["klassen"] == [TEXT]   # Jahreszahl
+    assert deute(lies("2.000"), "Arbeitsstelle")["hinweise"] == ["in 2000 m (Einheit nicht gelesen)"]
+    assert deute(lies("Weihnachtsmarkt"))["bedingungen"] == []                        # „nachts“ im Wort
+    d = deute(lies("Mofa frei Mo 8-12"))
+    assert d["ausgenommen"] == ["Mofa"] and d["bedingungen"] == ["Zeit: Mo 8-12"]

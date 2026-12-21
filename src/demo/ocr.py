@@ -38,8 +38,8 @@ _ZEIT = re.compile(
     rf"|{_UHR}\s*(?:-|–|bis)\s*{_UHR}(?:\s*(?:uhr|h)\b)?{_KEIN_MASS}"         # 7-19 h, 10.00-19.00 Uhr, 0700-1700
     rf"|(?<![\d.,]){_HH}\s*[.:]\s*{_MM}(?!\d){_KEIN_MASS}(?:\s*uhr\b)?"       # 9.00, 18:30 Uhr
     rf"|\b{_HH}\s*(?:uhr|h)\b"                                                 # 18 Uhr, 7 h
-    r"|werktags|täglich|montags?|dienstags?|mittwochs?|donnerstags?|freitags?|samstags?|sonntags?"
-    r"|sonn-?\s*und\s*feiertags?e?|feiertags?|schulzeit|nachts|\bjede[nrs]?\b(?:\s+\d+\.)?", re.I)
+    r"|\b(?:werktags|täglich|montags?|dienstags?|mittwochs?|donnerstags?|freitags?|samstags?|sonntags?"
+    r"|sonn-?\s*und\s*feiertags?e?|feiertags?|schulzeit|nachts)\b|\bjede[nrs]?\b(?:\s+\d+\.)?", re.I)
 _WETTER = {"nässe": "bei Nässe", "schnee": "bei Schnee", "glätte": "bei Glätte", "nebel": "bei Nebel"}
 _GEWICHT = re.compile(r"(\d+(?:[.,]\d+)?)\s*t\b", re.I)
 _STRECKE = re.compile(r"\bauf\s+(\d+(?:[.,]\d+)?\s*k?m)\b", re.I)
@@ -51,6 +51,7 @@ _PARKAUSWEIS = re.compile(r"((?:bewohner|anwohner)\w*\s+)?mit\s+parkausweis(?:\s
 _WORT = re.compile(r"[A-Za-zÄÖÜäöüß]{5,}")
 _O_ALS_NULL = re.compile(r"(?<=\d)[Oo]+")      # OCR liest 800 oft als „8OO“
 _STOERZEICHEN = re.compile(r"[\[\]{}()|<>_*~„“\"']")   # Lesefehler am Schildrand
+MAX_KANTE = 1200    # größere Ausschnitte werden vor der Texterkennung verkleinert (Rechenzeit)
 _ZAHL = re.compile(r"(?<![\d.,])(\d{1,3}\.\d{3}|\d{2,4})(?![\d.,])")      # 800, 1.000
 MIN_ENTFERNUNG_M = 10              # kleinere Metermaße sind Höhen/Breiten (oft vom Hauptschild), keine Entfernung
 
@@ -64,8 +65,10 @@ class TextLeser:
 
     def lies(self, rgb: np.ndarray) -> list:
         import cv2
-        f = max(1, round(300 / max(rgb.shape[0], 1)))
-        gross = cv2.resize(rgb, (rgb.shape[1] * f, rgb.shape[0] * f), interpolation=cv2.INTER_CUBIC)
+        h, w = rgb.shape[:2]
+        f = min(max(1.0, round(300 / max(h, 1))), MAX_KANTE / max(h, w))   # kleine vergrößern, große verkleinern
+        groesse = (max(1, round(w * f)), max(1, round(h * f)))
+        gross = cv2.resize(rgb, groesse, interpolation=cv2.INTER_CUBIC if f > 1 else cv2.INTER_AREA)
         return [(s.strip(), float(c)) for _, s, c in self.reader.readtext(gross, detail=1) if s.strip()]
 
 
@@ -89,6 +92,17 @@ def _meter(wert: str) -> float:
     return v * 1000 if wert.lower().rstrip().endswith("km") else v
 
 
+TYPISCHE_ENTFERNUNGEN = set(range(50, 1001, 50)) | {1500, 2000, 2500, 3000}
+
+
+def _typische_entfernung(zahl: str) -> bool:
+    """50, 100, 150 … 1.000 m oder glatte 1.500 bis 3.000 m; vierstellige Jahreszahlen ohne Tausenderpunkt nicht."""
+    v = _meter(zahl)
+    if "." not in zahl and 1900 <= v <= 2099:
+        return False
+    return v in TYPISCHE_ENTFERNUNGEN
+
+
 def _gross(s: str) -> str:
     s = re.sub(r"\s+", " ", s).strip(" .,-")
     return s[:1].upper() + s[1:]
@@ -106,10 +120,12 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
     rest = _O_ALS_NULL.sub(lambda m: "0" * len(m.group(0)), text)
 
     def nimm(muster, wo):
+        """Treffer an ihrer Fundstelle entfernen, nicht per Textersetzung („Mo“ steckt auch in „Mofa“)."""
         nonlocal rest
-        treffer = [m.group(0) for m in muster.finditer(rest)]
-        for t in treffer:
-            rest = rest.replace(t, " ", 1)
+        spannen = [m.span() for m in muster.finditer(rest)]
+        treffer = [rest[a:b] for a, b in spannen]
+        for a, b in reversed(spannen):
+            rest = rest[:a] + " " + rest[b:]
         return [_gross(t) for t in treffer] if wo else treffer
 
     zeiten = nimm(_ZEIT, False)
@@ -153,9 +169,8 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
     # Unter einem Gefahrzeichen ist eine Zahl auf dem Zusatzschild praktisch immer eine Entfernung (1004-30),
     # auch wenn die Einheit nicht gelesen wurde: „800“ -> „in 800 m“
     if hauptschild and ist_gefahrzeichen(hauptschild) and not {ENTFERNUNG, STRECKE} & set(d["klassen"]):
-        # nur typische Entfernungen (Vielfache von 10 bis 3.000 m), keine Jahreszahlen oder Hausnummern
-        m = next((m for m in _ZAHL.finditer(rest) if 50 <= _meter(m.group(1)) <= 3000 and _meter(m.group(1)) % 10 == 0),
-                 None)
+        # nur typische Entfernungen, keine Jahreszahlen (2020) oder Hausnummern
+        m = next((m for m in _ZAHL.finditer(rest) if _typische_entfernung(m.group(1))), None)
         if m:
             d["hinweise"].append(f"in {int(_meter(m.group(1)))} m (Einheit nicht gelesen)")
             d["klassen"].append(ENTFERNUNG)
@@ -169,13 +184,10 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
     return d
 
 
-MAX_KANTE = 1000    # größere Bilder sind ganze Straßenfotos, kein Mast-Ausschnitt: dort liest OCR Ladenschilder
-
-
-def braucht_ocr(e: dict, groesse: tuple = None) -> bool:
+def braucht_ocr(e: dict, ganzes_bild: bool = False) -> bool:
     """Zusatzschild erkannt, aber keine Klasse über der Schwelle oder eine Schrift-Klasse vorne.
-    groesse: (Höhe, Breite) des Bilds; über MAX_KANTE keine Texterkennung."""
-    if groesse is not None and max(groesse[:2]) > MAX_KANTE:
+    ganzes_bild: kein Rahmen gezogen, also ein ganzes Straßenfoto; dort würde OCR Ladenschilder lesen."""
+    if ganzes_bild:
         return False
     if e["zusatz_vorhanden"] < 0.5:
         return False
