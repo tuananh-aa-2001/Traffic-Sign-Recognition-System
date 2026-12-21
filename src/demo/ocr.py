@@ -7,7 +7,7 @@ die Bestandteile einer Regel, nach den Mustern der amtlichen Zusatzzeichen (VzKa
 
   „… frei“ (Anlieger, Lieferverkehr, Taxi, Bewohner mit Parkausweis …)  -> ausgenommen
   „nur …“, Gewicht („7,5 t“), Parkausweis unter einem Parkschild         -> gilt nur für
-  Uhrzeit, Wochentag, „werktags“, „Sonn- und Feiertage“                   -> Bedingung mit dem gelesenen Wortlaut
+  Uhrzeit, Wochentag, „werktags“, „Sonn- und Feiertage“                   -> Bedingung im gelesenen Wortlaut
   Nässe, Schnee, Glätte, Nebel                                            -> Bedingung
   „auf 2 km“ / „80 m“                                                     -> Hinweis (Strecke / Entfernung)
   Zahl ab 50 ohne Einheit unter einem Gefahrzeichen („800“)              -> Hinweis „in 800 m“ (Entfernung)
@@ -29,25 +29,30 @@ SCHRIFT_KLASSEN = {TEXT, ZEIT, ENTFERNUNG, STRECKE, "andere"}   # hier entscheid
 MIN_SICHER = 0.4                                                 # gelesene Stücke darunter werden ignoriert
 HAUPTSCHILD_WOERTER = {"stop", "zone", "halt", "ende"}           # Schrift auf dem Hauptschild
 
-_TAG = r"(?:mo|di|mi|do|fr|sa|so)\b\.?"
-_UHR = r"\d{1,2}(?:\s*[.:,]\s*\d{2})?"
+_TAG = r"\b(?:mo|di|mi|do|fr|sa|so)\b\.?"
+_HH, _MM = r"(?:[01]?\d|2[0-4])", r"[0-5]\d"
+_UHR = rf"(?<![\d.,]){_HH}(?:\s*[.:]\s*{_MM}|{_MM})?(?!\d)"     # 7, 07.30, 0700; keine Dezimalzahl wie 3,80
+_KEIN_MASS = r"(?!\s*k?m\b)(?![.,]\d)"                             # 1.000 m oder 3,80 m ist keine Uhrzeit
 _ZEIT = re.compile(
     rf"(?:{_TAG}\s*(?:-|–|bis)\s*{_TAG}|{_TAG})"                              # Mo-Fr, Sa
-    rf"|{_UHR}\s*(?:-|–|bis)\s*{_UHR}\s*(?:uhr|h)?"                            # 7-19 h, 10.00-19.00 Uhr
-    rf"|\d{{1,2}}\s*[.:,]\s*\d{{2}}\s*(?:uhr)?|\b\d{{1,2}}\s*(?:uhr|h)\b"      # 9.00, 18 Uhr
+    rf"|{_UHR}\s*(?:-|–|bis)\s*{_UHR}(?:\s*(?:uhr|h)\b)?{_KEIN_MASS}"         # 7-19 h, 10.00-19.00 Uhr, 0700-1700
+    rf"|(?<![\d.,]){_HH}\s*[.:]\s*{_MM}(?!\d){_KEIN_MASS}(?:\s*uhr\b)?"       # 9.00, 18:30 Uhr
+    rf"|\b{_HH}\s*(?:uhr|h)\b"                                                 # 18 Uhr, 7 h
     r"|werktags|täglich|montags?|dienstags?|mittwochs?|donnerstags?|freitags?|samstags?|sonntags?"
     r"|sonn-?\s*und\s*feiertags?e?|feiertags?|schulzeit|nachts|\bjede[nrs]?\b(?:\s+\d+\.)?", re.I)
 _WETTER = {"nässe": "bei Nässe", "schnee": "bei Schnee", "glätte": "bei Glätte", "nebel": "bei Nebel"}
 _GEWICHT = re.compile(r"(\d+(?:[.,]\d+)?)\s*t\b", re.I)
 _STRECKE = re.compile(r"\bauf\s+(\d+(?:[.,]\d+)?\s*k?m)\b", re.I)
 _LAENGE = re.compile(r"(\d+(?:[.,]\d+)?\s*k?m)\b", re.I)
-_FREI = re.compile(r"((?:[A-Za-zÄÖÜäöüß.-]+\s+){0,3}?[A-Za-zÄÖÜäöüß.-]{3,}(?:\s+(?:Nr\.?\s*)?\d+)?)\s+frei\b", re.I)
+_FREI = re.compile(r"((?:[A-Za-zÄÖÜäöüß.-]+\s+){0,3}?[A-Za-zÄÖÜäöüß.-]{3,}"
+                   r"(?:\s+(?:Nr\.?\s*)?\d+)?)\s+frei\b", re.I)
 _NUR = re.compile(r"\bnur\s+(.+)", re.I)
 _PARKAUSWEIS = re.compile(r"((?:bewohner|anwohner)\w*\s+)?mit\s+parkausweis(?:\s+nr\.?)?\s*\w*", re.I)
 _WORT = re.compile(r"[A-Za-zÄÖÜäöüß]{5,}")
-_O_ALS_NULL = re.compile(r"(?<=\d)[Oo]")       # OCR liest 80 oft als „8O“
+_O_ALS_NULL = re.compile(r"(?<=\d)[Oo]+")      # OCR liest 800 oft als „8OO“
 _STOERZEICHEN = re.compile(r"[\[\]{}()|<>_*~„“\"']")   # Lesefehler am Schildrand
-_ZAHL = re.compile(r"\b(\d{2,4})\b")
+_ZAHL = re.compile(r"(?<![\d.,])(\d{1,3}\.\d{3}|\d{2,4})(?![\d.,])")      # 800, 1.000
+MIN_ENTFERNUNG_M = 10              # kleinere Metermaße sind Höhen/Breiten (oft vom Hauptschild), keine Entfernung
 
 
 class TextLeser:
@@ -72,6 +77,18 @@ def lade_leser():
         return None
 
 
+def _meter(wert: str) -> float:
+    """„2,2 m“ -> 2.2, „1.000 m“ -> 1000, „2 km“ -> 2000."""
+    zahl = re.match(r"[\d.,]+", wert).group(0)
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+", zahl):    # Tausenderpunkt
+        zahl = zahl.replace(".", "")
+    try:
+        v = float(zahl.replace(",", "."))
+    except ValueError:
+        return 0.0
+    return v * 1000 if wert.lower().rstrip().endswith("km") else v
+
+
 def _gross(s: str) -> str:
     s = re.sub(r"\s+", " ", s).strip(" .,-")
     return s[:1].upper() + s[1:]
@@ -86,7 +103,7 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
     d = {"text": text, "klassen": [], "nur_fuer": [], "ausgenommen": [], "bedingungen": [], "hinweise": []}
     if not text:
         return d
-    rest = _O_ALS_NULL.sub("0", text)
+    rest = _O_ALS_NULL.sub(lambda m: "0" * len(m.group(0)), text)
 
     def nimm(muster, wo):
         nonlocal rest
@@ -127,6 +144,8 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
         d["klassen"].append(STRECKE)
     rest = _STRECKE.sub(" ", rest)
     for m in list(_LAENGE.finditer(rest)):
+        if _meter(m.group(1)) < MIN_ENTFERNUNG_M:      # z. B. „2,2 m“ Breite, „3,80 m“ Höhe
+            continue
         halt = "halt" if re.search(r"\bstop\b|\bhalt\b", text, re.I) else ""
         d["hinweise"].append(f"{'Halt ' if halt else ''}in {m.group(1)}")
         d["klassen"].append(ENTFERNUNG)
@@ -134,11 +153,13 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
     # Unter einem Gefahrzeichen ist eine Zahl auf dem Zusatzschild praktisch immer eine Entfernung (1004-30),
     # auch wenn die Einheit nicht gelesen wurde: „800“ -> „in 800 m“
     if hauptschild and ist_gefahrzeichen(hauptschild) and not {ENTFERNUNG, STRECKE} & set(d["klassen"]):
-        zahlen = [z for z in _ZAHL.findall(rest) if int(z) >= 50]
-        if zahlen:
-            d["hinweise"].append(f"in {zahlen[0]} m (Einheit nicht gelesen)")
+        # nur typische Entfernungen (Vielfache von 10 bis 3.000 m), keine Jahreszahlen oder Hausnummern
+        m = next((m for m in _ZAHL.finditer(rest) if 50 <= _meter(m.group(1)) <= 3000 and _meter(m.group(1)) % 10 == 0),
+                 None)
+        if m:
+            d["hinweise"].append(f"in {int(_meter(m.group(1)))} m (Einheit nicht gelesen)")
             d["klassen"].append(ENTFERNUNG)
-            rest = _ZAHL.sub(" ", rest)
+            rest = rest[:m.start()] + " " + rest[m.end():]
     worte = [w for w in _WORT.findall(rest) if w.lower() not in HAUPTSCHILD_WOERTER]
     if worte:
         d["hinweise"].append(f"Text: „{_gross(rest)}“")
@@ -148,8 +169,14 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
     return d
 
 
-def braucht_ocr(e: dict) -> bool:
-    """Zusatzschild erkannt, aber keine Klasse über der Schwelle oder eine Schrift-Klasse vorne."""
+MAX_KANTE = 1000    # größere Bilder sind ganze Straßenfotos, kein Mast-Ausschnitt: dort liest OCR Ladenschilder
+
+
+def braucht_ocr(e: dict, groesse: tuple = None) -> bool:
+    """Zusatzschild erkannt, aber keine Klasse über der Schwelle oder eine Schrift-Klasse vorne.
+    groesse: (Höhe, Breite) des Bilds; über MAX_KANTE keine Texterkennung."""
+    if groesse is not None and max(groesse[:2]) > MAX_KANTE:
+        return False
     if e["zusatz_vorhanden"] < 0.5:
         return False
     return not e["zusatz"] or any(n in SCHRIFT_KLASSEN for n, _ in e["zusatz"])
@@ -166,7 +193,7 @@ def ergaenze(e: dict, stuecke: list, regel_fn) -> dict:
         return e
     p = max(c for _, c in stuecke)
     bisher = dict(e["zusatz"])
-    if ENTFERNUNG in d["klassen"] and STRECKE in bisher:       # Modell sah eine Strecke: „2 km“ heißt „auf 2 km“
+    if ENTFERNUNG in d["klassen"] and STRECKE in bisher:   # Modell sah eine Strecke: „2 km“ heißt „auf 2 km“
         d["klassen"] = [STRECKE if k == ENTFERNUNG else k for k in d["klassen"]]
         d["hinweise"] = [h.replace("in ", "auf ", 1) if h.startswith(("in ", "Halt in ")) else h
                          for h in d["hinweise"]]

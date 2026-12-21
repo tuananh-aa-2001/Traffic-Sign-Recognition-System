@@ -179,3 +179,18 @@ def test_beispiel_mit_ganzem_foto(tmp_path):
     v = c.get(b["vorschau"])
     assert v.status_code == 200 and v.headers["content-type"] == "image/jpeg"
     assert c.get("/api/beispiele/5/vorschau").status_code == 404
+
+
+def test_deute_faelle_aus_dem_code_review():
+    assert deute(lies("1.000"), "Arbeitsstelle")["hinweise"] == ["in 1000 m (Einheit nicht gelesen)"]
+    assert deute(lies("3,80 m"), "Verbot")["klassen"] == []          # Höhe, keine Uhrzeit, keine Entfernung
+    assert deute(lies("2,2 m"), "Verbot")["klassen"] == []           # Breite vom Hauptschild
+    assert deute(lies("Lido frei"))["ausgenommen"] == ["Lido"]         # „do“ ist kein Donnerstag
+    assert deute(lies("Linienbus 2025"), "Kinder")["klassen"] == [TEXT]  # Jahreszahl ist keine Entfernung
+    assert deute(lies("Schulbus 8OO m"))["hinweise"][0] == "in 800 m"
+    assert deute(lies("Mo-Fr 0700-1700"))["bedingungen"] == ["Zeit: Mo-Fr 0700-1700"]
+
+
+def test_kein_ocr_auf_ganzem_strassenfoto():
+    e = {"zusatz_vorhanden": 0.9, "zusatz": []}
+    assert braucht_ocr(e, (200, 100, 3)) and not braucht_ocr(e, (3000, 4000, 3))

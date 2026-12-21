@@ -19,10 +19,14 @@ let detektor = false;   // meldet /api/info, ob der YOLO-Detektor geladen ist
 const prozent = (p) => `${Math.round(p * 100)} %`;
 
 // ---------------------------------------------------------------- Foto laden und zeichnen
+let ladeNr = 0;         // nur das zuletzt angeforderte Foto wird übernommen
+
 function ladeFoto(url) {
+  const nr = ++ladeNr;
   return new Promise((fertig, fehler) => {
     const img = new Image();
     img.onload = () => {
+      if (nr !== ladeNr) { fertig(); return; }           // überholt: ein neueres Foto wurde angefordert
       foto = img;
       rahmen = null;
       funde = [];
@@ -310,17 +314,20 @@ function labelAktiv() {
 }
 
 // Beispiel öffnen: ganzes Foto laden, den geprüften Mast als Rahmen vorwählen und erkennen
+let beispielNr = 0;     // zählt Klicks; ein überholter Klick (Foto lädt noch) bricht ab
+
 async function zeigeBeispiel(b, knopf = null) {
-  markiereBeispiel(knopf, b.label);
+  const nr = ++beispielNr;
+  markiereBeispiel(knopf, null);
   labelRahmen = null;
+  await ladeFoto(b.foto || b.url);
+  if (nr !== beispielNr) return;                       // inzwischen wurde ein anderes Beispiel geklickt
+  markiereBeispiel(knopf, b.label);
   if (b.foto) {
-    await ladeFoto(b.foto);
     const [x0, y0, x1, y1] = b.rahmen;
     rahmen = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     labelRahmen = { ...rahmen };
     zeichneNeu();
-  } else {
-    await ladeFoto(b.url);
   }
   erkennen();
 }

@@ -206,7 +206,7 @@ def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None, leser=None) -> F
         rgb = await lies_bild(bild)
         with sperre:
             e = demo.vorhersage(rgb)
-            if leser is not None and braucht_ocr(e):
+            if leser is not None and braucht_ocr(e, rgb.shape):
                 e = ergaenze(e, leser.lies(rgb),
                              lambda z, g: regel(e["haupt_klasse"], z, ist_gefahrzeichen(e["haupt_klasse"]), g))
             cam = demo.grad_cam(rgb, "zusatz" if e["zusatz"] else "haupt") if gradcam else None
