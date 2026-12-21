@@ -41,6 +41,9 @@ _ZEIT = re.compile(
     r"|\b(?:werktags|täglich|montags?|dienstags?|mittwochs?|donnerstags?|freitags?|samstags?|sonntags?"
     r"|sonn-?\s*und\s*feiertags?e?|feiertags?|schulzeit|nachts)\b|\bjede[nrs]?\b(?:\s+\d+\.)?", re.I)
 _WETTER = {"nässe": "bei Nässe", "schnee": "bei Schnee", "glätte": "bei Glätte", "nebel": "bei Nebel"}
+# Park-Zusatzzeichen (1053-31 mit Parkschein, 1040-32 mit Parkscheibe); „mit“ wird oft als „mil“ gelesen
+_PARKEN = [(re.compile(r"\b(?:m[il1]t\s+)?parksch[eo]in\w*", re.I), "nur mit Parkschein"),
+           (re.compile(r"\b(?:m[il1]t\s+)?parksch[eo]ibe\w*", re.I), "nur mit Parkscheibe")]
 _GEWICHT = re.compile(r"(\d+(?:[.,]\d+)?)\s*t\b", re.I)
 _STRECKE = re.compile(r"\bauf\s+(\d+(?:[.,]\d+)?\s*k?m)\b", re.I)
 _LAENGE = re.compile(r"(\d+(?:[.,]\d+)?\s*k?m)\b", re.I)
@@ -137,6 +140,11 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
             d["bedingungen"].append(bedingung)
             d["klassen"].append(NAESSE if wort == "nässe" else TEXT)
             rest = re.sub(wort, " ", rest, flags=re.I)
+    for muster, bedingung in _PARKEN:
+        if muster.search(rest):
+            d["bedingungen"].append(bedingung)
+            d["klassen"].append(TEXT)
+            rest = muster.sub(" ", rest)
     for m in list(_FREI.finditer(rest)):
         d["ausgenommen"].append(_gross(m.group(1)))
     rest = _FREI.sub(" ", rest)
@@ -175,6 +183,8 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
             d["hinweise"].append(f"in {int(_meter(m.group(1)))} m (Einheit nicht gelesen)")
             d["klassen"].append(ENTFERNUNG)
             rest = rest[:m.start()] + " " + rest[m.end():]
+    # einzelne Buchstaben wie das „P“ des Parkschilds sind Schrift des Hauptschilds, kein Zusatz-Text
+    rest = re.sub(r"(?<!\S)[A-Za-zÄÖÜäöüß](?!\S)", " ", rest)
     worte = [w for w in _WORT.findall(rest) if w.lower() not in HAUPTSCHILD_WOERTER]
     if worte:
         d["hinweise"].append(f"Text: „{_gross(rest)}“")
@@ -182,6 +192,19 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
             d["klassen"].append(TEXT)
     d["klassen"] = list(dict.fromkeys(d["klassen"]))
     return d
+
+
+def _anzeige(klasse: str, d: dict) -> str:
+    """Kurze Beschriftung für eine aus dem Text gewonnene Klasse, z. B. „nur mit Parkschein“ statt „Text (…)“."""
+    if klasse == ZEIT:
+        return next((b[len("Zeit: "):] for b in d["bedingungen"] if b.startswith("Zeit: ")), klasse)
+    if klasse in (ENTFERNUNG, STRECKE):
+        return next((h for h in d["hinweise"] if not h.startswith("Text:")), klasse)
+    teile = ([f"{a} frei" for a in d["ausgenommen"]] + [f"nur {n}" for n in d["nur_fuer"]]
+             + [b for b in d["bedingungen"] if not b.startswith("Zeit: ")])
+    if teile:
+        return ", ".join(teile)
+    return next((h[len("Text: "):] for h in d["hinweise"] if h.startswith("Text: ")), klasse)
 
 
 def braucht_ocr(e: dict, ganzes_bild: bool = False) -> bool:
@@ -210,6 +233,7 @@ def ergaenze(e: dict, stuecke: list, regel_fn) -> dict:
         d["hinweise"] = [h.replace("in ", "auf ", 1) if h.startswith(("in ", "Halt in ")) else h
                          for h in d["hinweise"]]
     e["ocr"] = {"text": d["text"], "klasse": ", ".join(d["klassen"])}
+    e["ocr_anzeige"] = {k: _anzeige(k, d) for k in d["klassen"]}   # was auf dem Chip steht statt des Klassennamens
     e["zusatz"] = [(n, q) for n, q in e["zusatz"] if n not in SCHRIFT_KLASSEN and n not in d["klassen"]]
     e["zusatz"] += [(k, max(bisher.get(k, 0.0), p)) for k in d["klassen"]]
     e["zusatz_knapp"] = [(n, q) for n, q in e["zusatz_knapp"] if n not in SCHRIFT_KLASSEN]

@@ -202,3 +202,12 @@ def test_deute_faelle_aus_dem_zweiten_code_review():
     assert deute(lies("Weihnachtsmarkt"))["bedingungen"] == []                        # „nachts“ im Wort
     d = deute(lies("Mofa frei Mo 8-12"))
     assert d["ausgenommen"] == ["Mofa"] and d["bedingungen"] == ["Zeit: Mo 8-12"]
+
+
+def test_parkschein_und_einzelbuchstaben():
+    d = deute(lies("P", "mil Parkschein"), "Parken")
+    assert d["bedingungen"] == ["nur mit Parkschein"] and d["hinweise"] == []
+    e = {"haupt_klasse": "Parken", "zusatz_vorhanden": 0.95, "zusatz": [], "zusatz_knapp": [], "regel": {}}
+    neu = ergaenze(e, lies("P", "mil Parkschein"), lambda z, g: regel("Parken", z, False, g))
+    assert neu["ocr_anzeige"] == {TEXT: "nur mit Parkschein"}
+    assert neu["regel"]["bedingungen"] == ["nur mit Parkschein"]

@@ -57,9 +57,12 @@ def als_png(rgb: np.ndarray, groesse: int = 256) -> str:
 def antwort(e: dict) -> dict:
     """Vorhersage des Demonstrators -> JSON für die Oberfläche."""
     paare = lambda liste: [{"name": n, "p": round(p, 4)} for n, p in liste]  # noqa: E731
+    gelesen = e.get("ocr_anzeige") or {}
+    zusatz = [{"name": n, "p": round(p, 4)} if n not in gelesen          # aus dem Text gewonnen: Anzeige statt %
+              else {"name": n, "p": None, "anzeige": gelesen[n], "quelle": "ocr"} for n, p in e["zusatz"]]
     return {"haupt": paare(e["haupt"]),
             "zusatz_vorhanden": round(e["zusatz_vorhanden"], 4),
-            "zusatz": paare(e["zusatz"]),
+            "zusatz": zusatz,
             "zusatz_knapp": paare(e["zusatz_knapp"]),
             "regel": e["regel"],
             "ocr": e.get("ocr"),

@@ -277,13 +277,21 @@ function zeigeErgebnis(e) {
   $("hauptname").textContent = e.haupt[0].name;
   $("hauptp").textContent = prozent(e.haupt[0].p);
   const chips = e.zusatz.length
-    ? e.zusatz.map((z) => { const c = element("span", "chip", z.name); c.append(element("span", "", prozent(z.p))); return c; })
+    ? e.zusatz.map((z) => {
+      if (z.quelle === "ocr") {                         // aus dem gelesenen Text, keine Netz-Wahrscheinlichkeit
+        const c = element("span", "chip gelesen", z.anzeige);
+        c.title = z.name;
+        c.append(element("span", "", "gelesen"));
+        return c;
+      }
+      const c = element("span", "chip", z.name); c.append(element("span", "", prozent(z.p))); return c;
+    })
     : [element("span", "chip keins", "kein Zusatzzeichen")];
   $("zusatz").replaceChildren(...chips);
   $("ocr").hidden = !e.ocr;
   if (e.ocr) {
     $("ocr").replaceChildren(element("b", "", "Gelesen:"),
-      document.createTextNode(`„${e.ocr.text}“` + (e.ocr.klasse ? ` → ${e.ocr.klasse}` : " (nicht zugeordnet)")));
+      document.createTextNode(`„${e.ocr.text}“` + (e.ocr.klasse ? "" : " (nicht zugeordnet)")));
   }
   $("camblock").hidden = !e.gradcam;
   if (e.gradcam) $("cam").src = e.gradcam;
