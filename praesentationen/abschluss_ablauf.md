@@ -38,6 +38,7 @@ Fotos in `praesentationen/demo_fotos/` (ganze Straßenfotos aus dem echten Tests
 | 3 | `3_parken_schwerbehinderte.jpg` | Parken + Schwerbehinderte → gilt nur für Schwerbehinderte mit Parkausweis | Grad-CAM einblenden: Die Karte zeigt, welche Bildbereiche die stärkste Zusatzzeichen-Vorhersage tragen. |
 | 4 | `4_abschleppen_fehler.jpg` | Eingeschränktes Halteverbot + Abschleppen: der vordere Mast wird jetzt erkannt (69 %), der zweite Mast mit demselben Zusatzzeichen nicht | Früher hielt das Netz Abschleppen für „PKW frei“; die synthetischen Zusatzbilder haben das behoben, aber noch nicht zuverlässig. |
 | 6 | `6_szene_kreuzung_bus.jpg` | Gefahrenstelle + Bus, erkannt als „Straßenbahn“ (74 %) → falsche Regel | Ehrlicher Fehlerfall: Bus- und Straßenbahn-Piktogramm sehen sich ähnlich. Genau das steht unter Grenzen. |
+| 9 | `9_vorfahrt_stop80m_unsicher.jpg` | Vorfahrt gewähren (87 %) + „STOP 80 m“: Zusatzschild sicher erkannt (97 %), Art aber nur „Text“ 41–49 % / „Zeitangabe“ 32 % → Hinweis „unsicher“, keine Regel geraten | Grenzfall statt Fehler: Diese Form der Entfernungsangabe (VZ 1004-32) kommt im Training kaum vor. Das Modell rät nicht, sondern warnt – genau so soll es sein. Mastrahmen eng ziehen, nicht die automatische Suche nehmen (teilt den Mast in zwei Rahmen). |
 
 Stand 21.12.2026 mit Modell A `endmodell_synth`; Fotos 1–3 unverändert richtig (91–95 %).
 

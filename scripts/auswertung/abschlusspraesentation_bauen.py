@@ -70,7 +70,11 @@ QUELLEN = [
     "localization,“ in Proc. IEEE ICCV, 2017, S. 618–626, doi: 10.1109/ICCV.2017.74.",
     "[9] Wikimedia Commons, amtliche Vorlagen der Zusatzzeichen nach VzKat als SVG (66 Dateien, gemeinfrei). "
     "[Online]. Verfügbar: https://commons.wikimedia.org. Zugriff: 15.12.2026.",
-    "Bibliografische Angaben geprüft über Crossref am 05.12.2026.",
+    "[10] J. Redmon, S. Divvala, R. Girshick und A. Farhadi, „You only look once: Unified, real-time object "
+    "detection,“ in Proc. IEEE CVPR, 2016, S. 779–788, doi: 10.1109/CVPR.2016.91.",
+    "[11] G. Jocher, A. Chaurasia und J. Qiu, Ultralytics YOLOv8, Software, AGPL-3.0. [Online]. Verfügbar: "
+    "https://github.com/ultralytics/ultralytics. Zugriff: 21.12.2026.",
+    "Bibliografische Angaben geprüft über Crossref am 05.12. und 21.12.2026.",
 ]
 
 f = Folienbau(SRC)
@@ -369,11 +373,14 @@ s = f.neue_folie("Demonstrator",
     "Jetzt live. Der Demonstrator ist eine eigene Web-App: ein FastAPI-Backend mit dem Modell und eine Oberfläche im "
     "Browser, alles lokal auf der CPU und ohne Internet. Ich lade ein Foto, umrahme den Schildmast mit der Maus, und das Modell gibt Hauptschild und Zusatzzeichen mit Wahrscheinlichkeit aus. Daraus leitet eine "
     "Tabelle nach StVO ab, für wen die Regel gilt und wer nicht betroffen ist. Grad-CAM zeigt, wohin das Netz "
-    "schaut. Hier das Beispiel: Überholverbot mit LKW, Bus, Anhänger, also gilt es nicht für normale PKW.")
+    "schaut. Hier das Beispiel: Überholverbot mit LKW, Bus, Anhänger, also gilt es nicht für normale PKW. "
+    "Statt selbst zu rahmen, kann ein YOLO-Detektor die Schildmasten im ganzen Foto finden; er findet 98 Prozent "
+    "der Testmasten. Zum Schluss ein Grenzfall: Bei einer seltenen Zusatzschild-Form rät das Modell nicht, sondern "
+    "meldet „unsicher“.")
 b = f.bild(s, f"{BILDER}/demo.png", L, 1450000, w=6500000)
 t = f.text(s, L + 6700000, 1500000, B - 6700000, 4300000,
            ["Web-App: FastAPI-Backend, eigene Oberfläche, lokal auf der CPU.",
-            "Foto laden, Schildmast mit der Maus umrahmen.",
+            "Foto laden, Schildmast umrahmen oder vom YOLO-Detektor [10], [11] finden lassen.",
             "Ausgabe: Hauptschild, Zusatzzeichen, Regel, Zielgruppe und Grad-CAM [8].",
             "→ Live-Demo"], 18)
 f.anim.append((s, [[b], [(t, 0, 2)], [(t, 3, 3)]]))
@@ -387,14 +394,17 @@ s = f.neue_folie("Fazit und Grenzen",
     "synthetischen Bildern. Die Grenzen: Seltene Klassen haben nur ein bis neun Testbilder, Modell A ist ein "
     "einzelner Lauf, und das Training nutzt Mapillary-Labels, die ich nur zum Teil geprüft habe. Hängen mehrere "
     "Zusatzschilder untereinander, findet das Modell meist nur eins: eins der 19 Testbilder ist exakt. Getestet ist nur "
-    "in Nordrhein-Westfalen. Synthetische Zusatzbilder ergänzen echte Fotos, ersetzen sie aber nicht. Als Nächstes würde ich mehr echte Bilder seltener "
-    "Klassen sammeln und Schilder direkt im ganzen Foto finden, statt mit Ausschnitten zu arbeiten.")
+    "in Nordrhein-Westfalen. Synthetische Zusatzbilder ergänzen echte Fotos, ersetzen sie aber nicht. Ein erster YOLO-Detektor findet 98 Prozent der "
+    "Testmasten im ganzen Foto; mit ihm stimmt die Zielgruppe in 87 statt 93 Prozent der Fälle, weil die Rahmen "
+    "weniger genau sitzen. Als Nächstes würde ich mehr echte Bilder seltener Klassen sammeln und den Detektor "
+    "genauer machen.")
 w = (B - 300000) // 2
 k1 = f.karte(s, L, 1400000, w, 4400000, "Fazit",
              ["Ab etwa 100 echten Bildern je Zusatzzeichen stimmt die Zielgruppe in rund 94 % der Fälle.",
               "Das Hauptschild lernt das Netz aus synthetischen Bildern (98 %).",
               "Gezielt nachgeladene echte Fotos helfen am meisten.",
-              "Synthetische Zusatzbilder ergänzen echte Fotos, ersetzen sie aber nicht."], 20)
+              "Synthetische Zusatzbilder ergänzen echte Fotos, ersetzen sie aber nicht.",
+              "YOLO-Detektor findet 98 % der Masten; Zielgruppe dann 87 % statt 93 %."], 20)
 k2 = f.karte(s, L + w + 300000, 1400000, w, 4400000, "Grenzen",
              ["Seltene Klassen: ein bis neun Testbilder.",
               "Modell A: ein Lauf.",
