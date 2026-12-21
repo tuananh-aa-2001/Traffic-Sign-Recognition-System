@@ -11,6 +11,7 @@ API:
 
 Der YOLO-Detektor (eine Klasse "schildmast", Gewichte models/yolo_mast.pt) ist optional: fehlen Gewichte oder
 ultralytics, läuft alles wie bisher mit dem Hand-Rahmen, und /api/info meldet detektor=false.
+Ebenso optional ist die Texterkennung (EasyOCR, src/demo/ocr.py) für Zusatzschilder mit Schrift; /api/info meldet ocr.
 
 Gestartet wird sie mit scripts/demo/webapp.py.
 """
@@ -25,6 +26,9 @@ import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+
+from src.demo.ocr import braucht_ocr, ergaenze
+from src.utils.zielgruppen import ist_gefahrzeichen, regel
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 MAX_BYTES = 15 * 1024 * 1024
@@ -54,6 +58,7 @@ def antwort(e: dict) -> dict:
             "zusatz": paare(e["zusatz"]),
             "zusatz_knapp": paare(e["zusatz_knapp"]),
             "regel": e["regel"],
+            "ocr": e.get("ocr"),
             "unsicher": bool(gruende(e)),
             "gruende": gruende(e)}
 
@@ -113,9 +118,10 @@ def lade_detektor(gewichte: str):
         return None
 
 
-def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None) -> FastAPI:
+def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None, leser=None) -> FastAPI:
     """demo: Demonstrator; beispiele: Pool echter Testausschnitte als (Pfad, Beschriftung, Klasse), aus dem
-    /api/beispiele bei jedem Aufruf n_beispiele zieht; detektor: optionaler MastDetektor (oder None)."""
+    /api/beispiele bei jedem Aufruf n_beispiele zieht; detektor: optionaler MastDetektor (oder None);
+    leser: optionaler TextLeser (src/demo/ocr.py) für Zusatzschilder mit Schrift (oder None)."""
     app = FastAPI(title="Schildkombinationen", docs_url=None, redoc_url=None)
     sperre = threading.Lock()            # Grad-CAM nutzt Gradienten am gemeinsamen Modell
     beispiele = list(beispiele)
@@ -123,7 +129,7 @@ def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None) -> FastAPI:
     @app.get("/api/info")
     def info():
         return {"epoche": demo.epoche, "n_haupt": len(demo.haupt_klassen), "n_zusatz": len(demo.zusatz_klassen),
-                "detektor": detektor is not None}
+                "detektor": detektor is not None, "ocr": leser is not None}
 
     @app.get("/api/beispiele")
     def beispiel_liste():
@@ -159,6 +165,9 @@ def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None) -> FastAPI:
         rgb = await lies_bild(bild)
         with sperre:
             e = demo.vorhersage(rgb)
+            if leser is not None and braucht_ocr(e):
+                e = ergaenze(e, leser.lies(rgb),
+                             lambda z, g: regel(e["haupt_klasse"], z, ist_gefahrzeichen(e["haupt_klasse"]), g))
             cam = demo.grad_cam(rgb, "zusatz" if e["zusatz"] else "haupt") if gradcam else None
         aus = antwort(e)
         aus["gradcam"] = als_png(cam) if cam is not None else None

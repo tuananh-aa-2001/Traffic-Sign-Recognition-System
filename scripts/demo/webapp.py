@@ -20,6 +20,7 @@ import webbrowser
 import uvicorn
 
 from src.demo.vorhersage import Demonstrator
+from src.demo.ocr import lade_leser
 from src.demo.webapp import baue_app, lade_detektor
 from src.utils.zielgruppen import lesbar
 
@@ -46,6 +47,7 @@ if __name__ == "__main__":
     p.add_argument("--beispiele", type=int, default=16, help="Anzahl echter Testausschnitte in der Beispielleiste")
     p.add_argument("--detektor", default=os.path.join("models", "yolo_mast.pt"),
                    help="YOLO-Gewichte für „Schilder automatisch finden“ (optional, braucht ultralytics)")
+    p.add_argument("--ohne-ocr", action="store_true", help="Texterkennung für Zusatzschilder mit Schrift abschalten")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--kein-browser", action="store_true", help="Browser nicht automatisch öffnen")
     a = p.parse_args()
@@ -53,7 +55,9 @@ if __name__ == "__main__":
     print(f"{len(pool)} echte Testausschnitte im Beispiel-Pool")
     detektor = lade_detektor(a.detektor)
     print(f"YOLO-Detektor: {a.detektor}" if detektor else "kein YOLO-Detektor (nur Hand-Rahmen)")
-    app = baue_app(Demonstrator(a.modell), pool, a.beispiele, detektor)
+    leser = None if a.ohne_ocr else lade_leser()
+    print("Texterkennung (EasyOCR): an" if leser else "keine Texterkennung (easyocr fehlt oder --ohne-ocr)")
+    app = baue_app(Demonstrator(a.modell), pool, a.beispiele, detektor, leser)
     if not a.kein_browser:
         webbrowser.open(f"http://127.0.0.1:{a.port}")
     uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning")

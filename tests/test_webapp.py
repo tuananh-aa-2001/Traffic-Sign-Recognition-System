@@ -121,3 +121,41 @@ def test_lade_detektor_ohne_gewichte_gibt_none(tmp_path):
     from src.demo.webapp import lade_detektor
     assert lade_detektor(os.path.join(tmp_path, "fehlt.pt")) is None
     assert lade_detektor("") is None
+
+
+# ---------------------------------------------------------------- Texterkennung (ohne EasyOCR, mit festem Text)
+from src.demo.ocr import ENTFERNUNG, TEXT, ZEIT, braucht_ocr, deute, ergaenze  # noqa: E402
+from src.utils.zielgruppen import regel  # noqa: E402
+
+
+def lies(*teile):
+    return [(t, 0.9) for t in teile]
+
+
+def test_deute_zerlegt_den_ganzen_text():
+    d = deute(lies("Lieferverkehr frei", "Mo-Fr 7-19 h"))
+    assert d["ausgenommen"] == ["Lieferverkehr"] and d["bedingungen"] == ["Zeit: Mo-Fr 7-19 h"]
+    assert set(d["klassen"]) == {TEXT, ZEIT}
+    assert deute(lies("STOP", "8Om"))["hinweise"] == ["Halt in 80m"]
+    assert deute(lies("STOP", "8Om"))["klassen"] == [ENTFERNUNG]
+    assert deute(lies("7,5 t"))["klassen"] == []                   # Gewicht allein: oft vom Hauptschild
+    assert deute(lies("Anlieger frei", "7,5 t"))["nur_fuer"] == ["Fahrzeuge über 7,5 t"]
+    assert deute(lies("Bewohner mit Parkausweis Nr. 12 frei"))["ausgenommen"] == ["Bewohner mit Parkausweis Nr. 12"]
+    assert deute(lies("Vorsicht", "Schulkinder"))["hinweise"] == ["Text: „Vorsicht Schulkinder“"]
+    assert deute(lies("frei"))["klassen"] == []                    # „frei“ allein: Sinnbild-Schild
+    assert deute([("Vorsicht", 0.2)])["text"] == ""                # zu unsicher gelesen
+
+
+def test_ergaenze_baut_die_regel_aus_dem_text():
+    e = {"haupt_klasse": "Verbot Der Einfahrt", "zusatz_vorhanden": 0.97, "zusatz": [],
+         "zusatz_knapp": [(TEXT, 0.45), ("Zeitangabe", 0.3)], "regel": {}}
+    assert braucht_ocr(e)
+    neu = ergaenze(e, lies("Anlieger frei"), lambda z, g: regel("VerbotDerEinfahrt", z, False, g))
+    assert [n for n, _ in neu["zusatz"]] == [TEXT] and neu["zusatz_knapp"] == []
+    assert neu["regel"]["ausgenommen"] == ["Anlieger"] and neu["regel"]["unklar"] == []
+    assert neu["ocr"] == {"text": "Anlieger frei", "klasse": TEXT}
+
+
+def test_kein_ocr_ohne_zusatzschild():
+    assert not braucht_ocr({"zusatz_vorhanden": 0.1, "zusatz": []})
+    assert not braucht_ocr({"zusatz_vorhanden": 0.9, "zusatz": [("Rad frei", 0.9)]})

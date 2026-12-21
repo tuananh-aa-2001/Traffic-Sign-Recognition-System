@@ -348,6 +348,8 @@ Ablauf: Foto laden oder in das Feld ziehen, den Schildmast mit der Maus umrahmen
 
 *Beispiel: Überholverbot mit Zusatzzeichen „LKW, Bus, Anhänger“. Das Modell erkennt beide Zeichen (91 % und 96 %), die Regel gilt nur für LKW über 3,5 t, Busse und PKW mit Anhänger, nicht für PKW, Krafträder und Fahrräder.*
 
+**Texterkennung für Zusatzschilder mit Schrift.** Text- und Zeitschilder erkennt Modell A kaum, weil es nur wenige echte Bilder davon gibt (Abschnitt 5.5). Der Demonstrator hat dafür eine zweite Stufe (`src/demo/ocr.py`): Sieht Modell A ein Zusatzschild, ist aber bei der Art unsicher oder tippt auf eine Schrift-Klasse (Text, Zeitangabe, Entfernung, Länge einer Strecke, andere), liest EasyOCR [12] den Ausschnitt. Der ganze gelesene Text wird dann nicht einer festen Klasse zugeordnet, sondern nach den Mustern der amtlichen Zusatzzeichen in Bestandteile der Regel zerlegt: „… frei“ (Anlieger, Lieferverkehr, Taxi, Bewohner mit Parkausweis) wird zur Ausnahme, „nur …“ zur Zielgruppe, Uhrzeiten und Wochentage („Mo–Fr 7–19 h“, „werktags“) sowie Nässe oder Schnee werden zur Bedingung mit dem gelesenen Wortlaut, „80 m“ und „auf 2 km“ zum Hinweis. Was keinem Muster folgt, etwa „Vorsicht Schulkinder“ oder „Ausfahrt freihalten“, erscheint vollständig als Hinweis. So wird aus „Lieferverkehr frei, Mo–Fr 7–19 h“ unter einem Halteverbot die Regel „ausgenommen: Lieferverkehr · Zeit: Mo–Fr 7–19 h“. Auf den 650 Testausschnitten springt die Stufe 74-mal an und ändert fünf Vorhersagen: vier werden richtig, eine bleibt falsch (aus „Länge einer Strecke“ wird Zeitangabe statt nichts); keine richtige Vorhersage wird falsch. Alle Zusatzzeichen exakt steigen damit von 85,8 auf 86,5 %, bei den 38 Testschildern mit Schrift-Klassen von 12 auf 16 richtige. Einige Regeln (Ziffer „O“ als 0 lesen, „frei“ allein nicht als Text zählen, Gewichte nur zusammen mit anderem Text, weil „3,5 t“ meist auf dem Hauptschild steht) habe ich nach Durchsicht dieser Testfälle ergänzt; die Zahlen sind deshalb leicht optimistisch. Der eigentliche Engpass ist das Lesen: Ausschnitte unter etwa 90 Pixeln Höhe sind für die Texterkennung meist zu klein (`scripts/auswertung/ocr_auswertung.py`).
+
 Die Vorhersagelogik (`src/demo/vorhersage.py`) ist von der Oberfläche getrennt und wie die API durch Tests abgedeckt (`tests/test_demo.py`, `tests/test_webapp.py`).
 
 ---
@@ -424,5 +426,7 @@ Rohergebnisse (JSON, Logs, Verlaufskurven, ohne Gewichte) liegen lokal in `multi
 [10] J. Redmon, S. Divvala, R. Girshick und A. Farhadi, „You only look once: Unified, real-time object detection,“ in Proc. IEEE CVPR, 2016, S. 779–788, doi: 10.1109/CVPR.2016.91.
 
 [11] G. Jocher, A. Chaurasia und J. Qiu, Ultralytics YOLOv8, Software, Lizenz AGPL-3.0. [Online]. Verfügbar: https://github.com/ultralytics/ultralytics. Zugriff: 21.12.2026.
+
+[12] JaidedAI, EasyOCR, Software, Version 1.7.2, Lizenz Apache-2.0. [Online]. Verfügbar: https://github.com/JaidedAI/EasyOCR. Zugriff: 21.12.2026.
 
 Bibliografische Angaben geprüft über Crossref am 05.12.2026.

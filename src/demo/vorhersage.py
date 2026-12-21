@@ -50,7 +50,8 @@ class Demonstrator:
                   if p_zusatz[i] >= SCHWELLE]
         haupt = self.haupt_klassen[int(top.indices[0])]
         r = regel(haupt, [k for k, _ in zusatz], ist_gefahrzeichen(haupt))
-        return {"haupt": [(lesbar(self.haupt_klassen[int(i)]), float(p)) for p, i in zip(top.values, top.indices)],
+        return {"haupt_klasse": haupt,
+                "haupt": [(lesbar(self.haupt_klassen[int(i)]), float(p)) for p, i in zip(top.values, top.indices)],
                 "zusatz_vorhanden": p_da,
                 "zusatz": zusatz,
                 "zusatz_knapp": [(self.zusatz_klassen[i], float(p_zusatz[i])) for i in np.argsort(-p_zusatz)

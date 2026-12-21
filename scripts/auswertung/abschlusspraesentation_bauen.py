@@ -395,7 +395,7 @@ s = f.neue_folie("Live-Demo",
     "Statt selbst zu rahmen, kann ein YOLO-Detektor die Schildmasten im ganzen Foto finden; er findet 98 Prozent "
     "der Testmasten. Zum Schluss ein Grenzfall: Bei einer seltenen Zusatzschild-Form rät das Modell nicht, sondern "
     "meldet „unsicher“.")
-b = f.bild(s, f"{BILDER}/webapp.png", L + (B - 7900000) // 2, 1300000, w=7900000)
+b = f.bild(s, f"{BILDER}/webapp.png", L + (B - 7700000) // 2, 1300000, w=7700000)
 f.anim.append((s, [[b]]))
 f.quelle(s, "python scripts/demo/webapp.py · lokal auf der CPU · Grad-CAM [8] · Fotos: [2] Mapillary, CC BY-SA 4.0")
 demo = s

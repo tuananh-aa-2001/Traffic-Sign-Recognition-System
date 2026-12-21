@@ -90,8 +90,11 @@ def lesbar(name: str) -> str:
     return s
 
 
-def regel(hauptschild: str, zusatz_klassen: list, gefahrzeichen: bool = None) -> dict:
+def regel(hauptschild: str, zusatz_klassen: list, gefahrzeichen: bool = None, gelesen: dict = None) -> dict:
     """Regel aus Hauptschild und erkannten Zusatzzeichen-Klassen.
+
+    gelesen: optional der von der Texterkennung gedeutete Text (src/demo/ocr.py deute) mit den Listen
+    nur_fuer, ausgenommen, bedingungen, hinweise; sie kommen zu den Wirkungen der Klassen hinzu.
 
     Rückgabe: gilt_fuer (Liste oder ['alle']), ausgenommen, nicht_betroffen, bedingungen,
     hinweise, unklar, text.
@@ -117,6 +120,12 @@ def regel(hauptschild: str, zusatz_klassen: list, gefahrzeichen: bool = None) ->
             hin.append(wert)
         else:
             unklar.append(wert)
+    if gelesen:
+        if gelesen.get("nur_fuer"):
+            gilt = list(gelesen["nur_fuer"]) if gilt is None else gilt + list(gelesen["nur_fuer"])
+        aus += [g for g in gelesen.get("ausgenommen", []) if g not in aus]
+        bed += list(gelesen.get("bedingungen", []))
+        hin += list(gelesen.get("hinweise", []))
     if gilt is not None:
         gilt = [g for g in gilt if g not in aus]
         nicht = [g for g in BASIS if g not in gilt]

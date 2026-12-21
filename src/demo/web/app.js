@@ -248,6 +248,8 @@ function zeigeErgebnis(e) {
     ? e.zusatz.map((z) => { const c = element("span", "chip", z.name); c.append(element("span", "", prozent(z.p))); return c; })
     : [element("span", "chip keins", "kein Zusatzzeichen")];
   $("zusatz").replaceChildren(...chips);
+  $("ocr").hidden = !e.ocr;
+  if (e.ocr) $("ocr").textContent = `Texterkennung: „${e.ocr.text}“` + (e.ocr.klasse ? ` → ${e.ocr.klasse}` : " (nicht zugeordnet)");
 
   const r = e.regel;
   $("regeltext").textContent = r.text;
