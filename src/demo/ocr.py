@@ -200,8 +200,8 @@ def ergaenze(e: dict, stuecke: list, regel_fn) -> dict:
     regel_fn(zusatz_klassen, gelesen) -> Regel, z. B. zielgruppen.regel mit festem Hauptschild."""
     d = deute(stuecke, e.get("haupt_klasse", ""))
     e = dict(e)
-    e["ocr"] = {"text": d["text"], "klasse": ", ".join(d["klassen"]) or None} if d["text"] else None
     if not d["klassen"]:
+        e["ocr"] = {"text": d["text"], "klasse": None} if d["text"] else None
         return e
     p = max(c for _, c in stuecke)
     bisher = dict(e["zusatz"])
@@ -209,6 +209,7 @@ def ergaenze(e: dict, stuecke: list, regel_fn) -> dict:
         d["klassen"] = [STRECKE if k == ENTFERNUNG else k for k in d["klassen"]]
         d["hinweise"] = [h.replace("in ", "auf ", 1) if h.startswith(("in ", "Halt in ")) else h
                          for h in d["hinweise"]]
+    e["ocr"] = {"text": d["text"], "klasse": ", ".join(d["klassen"])}
     e["zusatz"] = [(n, q) for n, q in e["zusatz"] if n not in SCHRIFT_KLASSEN and n not in d["klassen"]]
     e["zusatz"] += [(k, max(bisher.get(k, 0.0), p)) for k in d["klassen"]]
     e["zusatz_knapp"] = [(n, q) for n, q in e["zusatz_knapp"] if n not in SCHRIFT_KLASSEN]

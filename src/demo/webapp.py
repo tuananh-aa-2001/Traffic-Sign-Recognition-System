@@ -124,7 +124,7 @@ def lade_detektor(gewichte: str):
 
 def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None, leser=None) -> FastAPI:
     """demo: Demonstrator; beispiele: Pool echter Testausschnitte als (Pfad, Beschriftung, Klasse) oder
-    (Pfad, Beschriftung, Klasse, ganzes Foto, Rahmen x0 y0 x1 y1), aus dem
+    (Pfad, Beschriftung, Klasse, ganzes Foto, Rahmen x0 y0 x1 y1[, Hauptschild, Zusatzzeichen]), aus dem
     /api/beispiele bei jedem Aufruf n_beispiele zieht; detektor: optionaler MastDetektor (oder None);
     leser: optionaler TextLeser (src/demo/ocr.py) für Zusatzschilder mit Schrift (oder None)."""
     app = FastAPI(title="Schildkombinationen", docs_url=None, redoc_url=None)
@@ -146,6 +146,8 @@ def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None, leser=None) -> F
         if hat_foto(i):
             b.update(foto=f"/api/beispiele/{i}/foto", vorschau=f"/api/beispiele/{i}/vorschau",
                      rahmen=list(beispiele[i][4]))
+        if len(beispiele[i]) >= 7:                      # Label als Struktur, damit die Oberfläche vergleichen kann
+            b["soll"] = {"haupt": beispiele[i][5], "zusatz": list(beispiele[i][6])}
         return b
 
     @app.get("/api/beispiele")

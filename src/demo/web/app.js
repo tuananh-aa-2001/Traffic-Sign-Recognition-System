@@ -13,10 +13,14 @@ let rahmen = null;      // Auswahl in Bildpixeln {x, y, w, h}
 let start = null;       // Startpunkt beim Ziehen
 let label = null;       // Label des gewählten Testbeispiels (sonst null)
 let labelRahmen = null; // geprüfter Mast des Beispiels; das Label gilt nur für diesen Rahmen
+let soll = null;        // Label des Beispiels als Struktur {haupt, zusatz} für den Vergleich
 let funde = [];         // vom Detektor gefundene Rahmen in Bildpixeln {x, y, w, h, score}
 let detektor = false;   // meldet /api/info, ob der YOLO-Detektor geladen ist
 
 const prozent = (p) => `${Math.round(p * 100)} %`;
+
+// Statuszeile unter dem Foto: sagt, was als Nächstes zu tun ist
+function status(text) { $("fund-info").textContent = text; }
 
 // ---------------------------------------------------------------- Foto laden und zeichnen
 let ladeNr = 0;         // nur das zuletzt angeforderte Foto wird übernommen
@@ -30,11 +34,11 @@ function ladeFoto(url) {
       foto = img;
       rahmen = null;
       funde = [];
-      $("fund-info").hidden = true;
+      status(detektor ? "Schildmast mit der Maus umrahmen – oder „Schilder finden“."
+                      : "Schildmast mit der Maus umrahmen: Hauptschild und alle Zusatzschilder.");
       buehne.classList.remove("leer");
       zeichneNeu();
       $("erkennen").disabled = false;
-      $("zuruecksetzen").disabled = false;
       $("finden").disabled = !detektor;
       fertig();
     };
@@ -44,6 +48,7 @@ function ladeFoto(url) {
 }
 
 function zeichneNeu() {
+  $("zuruecksetzen").disabled = !rahmen;
   if (!foto) return;
   const breite = buehne.clientWidth, hoehe = buehne.clientHeight;
   massstab = Math.min(breite / foto.naturalWidth, hoehe / foto.naturalHeight, 4);
@@ -125,10 +130,16 @@ leinwand.addEventListener("pointerup", (ev) => {
       erkennen();
       return;
     }
+  } else {
+    status("Rahmen gewählt – „Erkennen“ drücken.");
   }
   zeichneNeu();
 });
-$("zuruecksetzen").addEventListener("click", () => { rahmen = null; zeichneNeu(); });
+$("zuruecksetzen").addEventListener("click", () => {
+  rahmen = null;
+  zeichneNeu();
+  status("Rahmen gelöscht – neuen Schildmast umrahmen.");
+});
 window.addEventListener("resize", zeichneNeu);
 
 // Datei wählen oder hineinziehen
@@ -148,8 +159,7 @@ buehne.addEventListener("drop", (ev) => {
 async function finden() {
   const knopf = $("finden");
   knopf.disabled = true;
-  $("fund-info").hidden = false;
-  $("fund-info").textContent = "Suche Schildmasten …";
+  status("Suche Schildmasten …");
   try {
     const blob = await (await fetch(foto.src)).blob();              // ganzes Foto (Datei oder Beispiel)
     const form = new FormData();
@@ -161,11 +171,11 @@ async function finden() {
     funde = d.rahmen.map((b) => ({ x: b.x0 * sx, y: b.y0 * sy, w: (b.x1 - b.x0) * sx, h: (b.y1 - b.y0) * sy, score: b.score }));
     rahmen = null;
     zeichneNeu();
-    $("fund-info").textContent = funde.length
-      ? `${funde.length} Schildmast${funde.length === 1 ? "" : "en"} gefunden – Rahmen anklicken zum Erkennen (oder selbst umrahmen).`
-      : "Keine Schildmasten gefunden – bitte selbst umrahmen.";
+    status(funde.length
+      ? `${funde.length} Schildmast${funde.length === 1 ? "" : "en"} gefunden – einen gelben Rahmen anklicken (oder selbst umrahmen).`
+      : "Keine Schildmasten gefunden – bitte selbst umrahmen.");
   } catch (fehler) {
-    $("fund-info").textContent = `Fehler bei der Suche: ${fehler.message}`;
+    status(`Fehler bei der Suche: ${fehler.message}`);
   } finally {
     knopf.disabled = false;
   }
@@ -211,6 +221,7 @@ async function erkennen() {
   }
 }
 $("erkennen").addEventListener("click", erkennen);
+$("gradcam").addEventListener("change", () => { if (foto && !$("inhalt").hidden) erkennen(); });
 
 // ---------------------------------------------------------------- Ergebnis anzeigen
 function element(tag, klasse, text) {
@@ -244,10 +255,25 @@ function zeigeErgebnis(e) {
   $("inhalt").hidden = false;
   $("warnung").hidden = !e.unsicher;
   if (e.unsicher) {
-    $("warnung").replaceChildren(element("b", "", "Unsicheres Ergebnis. "), document.createTextNode(e.gruende.join(" ") +
+    $("warnung").replaceChildren(element("b", "", "Unsicher: "), document.createTextNode(e.gruende.join(" ") +
       (labelAktiv() ? "" : " Tipp: Rahmen eng um Hauptschild und alle Zusatzschilder ziehen.")));
   }
 
+  // Antwort zuerst: für wen die Regel gilt
+  const r = e.regel;
+  const zeilen = [["gilt für", pillen(r.gilt_fuer, "gilt"), "gilt-zeile"]];
+  if (r.ausgenommen.length) zeilen.push(["ausgenommen", pillen(r.ausgenommen, "ausgenommen")]);
+  if (r.nicht_betroffen.length) zeilen.push(["nicht betroffen", pillen(r.nicht_betroffen, "nicht")]);
+  r.bedingungen.forEach((b) => zeilen.push(["Bedingung", element("span", "", b)]));
+  r.hinweise.forEach((h) => zeilen.push(["Hinweis", element("span", "", h)]));
+  if (r.unklar.length) zeilen.push(["unklar", element("span", "", r.unklar.join(", "))]);
+  $("regel").replaceChildren(...zeilen.flatMap(([k, inhalt, klasse]) => {
+    if (klasse) inhalt.classList.add(klasse);
+    return [element("span", "schluessel", k), inhalt];
+  }));
+  $("regeltext").textContent = r.text;
+
+  // Was erkannt wurde
   $("hauptname").textContent = e.haupt[0].name;
   $("hauptp").textContent = prozent(e.haupt[0].p);
   const chips = e.zusatz.length
@@ -255,29 +281,40 @@ function zeigeErgebnis(e) {
     : [element("span", "chip keins", "kein Zusatzzeichen")];
   $("zusatz").replaceChildren(...chips);
   $("ocr").hidden = !e.ocr;
-  if (e.ocr) $("ocr").textContent = `Texterkennung: „${e.ocr.text}“` + (e.ocr.klasse ? ` → ${e.ocr.klasse}` : " (nicht zugeordnet)");
-
-  const r = e.regel;
-  $("regeltext").textContent = r.text;
-  const zeilen = [["gilt für", pillen(r.gilt_fuer, "gilt")],
-                  ["ausgenommen", pillen(r.ausgenommen, "ausgenommen")],
-                  ["nicht betroffen", pillen(r.nicht_betroffen, "nicht")]];
-  r.bedingungen.forEach((b) => zeilen.push(["Bedingung", element("span", "", b)]));
-  r.hinweise.forEach((h) => zeilen.push(["Hinweis", element("span", "", h)]));
-  if (r.unklar.length) zeilen.push(["unklar", element("span", "", r.unklar.join(", "))]);
-  $("regel").replaceChildren(...zeilen.flatMap(([k, inhalt]) => [element("span", "schluessel", k), inhalt]));
-
+  if (e.ocr) {
+    $("ocr").replaceChildren(element("b", "", "Gelesen:"),
+      document.createTextNode(`„${e.ocr.text}“` + (e.ocr.klasse ? ` → ${e.ocr.klasse}` : " (nicht zugeordnet)")));
+  }
   $("camblock").hidden = !e.gradcam;
   if (e.gradcam) $("cam").src = e.gradcam;
 
+  // Vergleich mit dem Testlabel (nur beim vorgewählten Mast eines Beispiels)
   $("label").hidden = !labelAktiv();
-  if (labelAktiv()) $("label").replaceChildren(element("b", "", "Label im Testsatz:"), document.createTextNode(label));
+  if (labelAktiv()) zeigeVergleich(e);
 
   $("haupt").replaceChildren(...e.haupt.map((h, i) => balken(h, i === 0)));
   $("vorhanden").textContent = `Zusatzschild ${e.zusatz_vorhanden >= 0.5 ? "erkannt" : "nicht erkannt"} (${prozent(e.zusatz_vorhanden)}); ein Zusatzzeichen zählt ab 50 %.`;
   $("knapp").textContent = e.zusatz_knapp.length
     ? "Knapp darunter: " + e.zusatz_knapp.map((z) => `${z.name} (${prozent(z.p)})`).join(", ")
     : "";
+}
+
+function zeigeVergleich(e) {
+  const box = $("label");
+  if (!soll) {                                           // altes Format: nur der Text
+    box.className = "label";
+    box.replaceChildren(element("span", "", "Testlabel: "), element("span", "soll", label));
+    return;
+  }
+  const zusatz = e.zusatz.map((z) => z.name).sort().join("|");
+  const hauptOk = e.haupt[0].name === soll.haupt;
+  const zusatzOk = zusatz === [...soll.zusatz].sort().join("|");
+  const ok = hauptOk && zusatzOk;
+  box.className = `label ${ok ? "stimmt" : "abweichung"}`;
+  const was = ok ? "Stimmt mit dem Testlabel überein"
+    : `Abweichung beim ${!hauptOk && !zusatzOk ? "Haupt- und Zusatzzeichen" : hauptOk ? "Zusatzzeichen" : "Hauptschild"}. Testlabel:`;
+  box.replaceChildren(element("span", "zeichen", ok ? "✓" : "✗"), element("span", "", was),
+    ...(ok ? [] : [element("span", "soll", label)]));
 }
 
 // ---------------------------------------------------------------- Beispiele und Modellinfo
@@ -321,6 +358,7 @@ let beispielNr = 0;     // zählt Klicks; ein überholter Klick (Foto lädt noch
 function eigenesFoto(url) {
   beispielNr++;
   labelRahmen = null;
+  soll = null;
   markiereBeispiel(null);
   ladeFoto(url);
 }
@@ -328,6 +366,7 @@ function eigenesFoto(url) {
 async function zeigeBeispiel(b, knopf = null) {
   const nr = ++beispielNr;
   markiereBeispiel(knopf, null);
+  soll = b.soll || null;
   labelRahmen = null;
   await ladeFoto(b.foto || b.url);
   if (nr !== beispielNr) return;                       // inzwischen wurde ein anderes Beispiel geklickt
@@ -337,13 +376,12 @@ async function zeigeBeispiel(b, knopf = null) {
     rahmen = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     labelRahmen = { ...rahmen };
     zeichneNeu();
+    status("Geprüfter Schildmast des Beispiels ist vorgewählt – eigenen Rahmen ziehen oder ein anderes Beispiel wählen.");
   }
   erkennen();
 }
 
 fetch("/api/info").then((r) => r.json()).then((i) => {
-  $("modell").textContent = `Modell A · ResNet-18 · Epoche ${i.epoche} · ${i.n_haupt} Hauptschilder · ${i.n_zusatz} Zusatzzeichen` +
-    (i.detektor ? " · YOLO-Detektor" : "");
   detektor = Boolean(i.detektor);
   $("finden").hidden = !detektor;
   $("finden").disabled = !detektor || !foto;

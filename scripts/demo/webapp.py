@@ -30,7 +30,7 @@ MIN_KANTE = 40    # sehr kleine Ausschnitte sind in der Leiste kaum zu erkennen
 
 def beispiel_pool() -> list:
     """Alle geprüften echten Testausschnitte (Aachen, Eifel, Köln) mit Zusatzzeichen und Hauptschild-Label als
-    (Pfad, Beschriftung, erstes Zusatzzeichen, ganzes Foto, Rahmen). Keine Auswahl danach, ob das Modell sie erkennt."""
+    (Pfad, Beschriftung, erstes Zusatzzeichen, ganzes Foto, Rahmen, Hauptschild, Zusatzzeichen). Keine Auswahl danach, ob das Modell sie erkennt."""
     from src.data.crop_records import build_records
     pool = []
     for r in build_records():
@@ -38,7 +38,7 @@ def beispiel_pool() -> list:
         if (r["split"] == "test" and r["klassen"] != ["keins"] and r["haupt_synset"] and os.path.exists(r["crop"])
                 and min(x1 - x0, y1 - y0) >= MIN_KANTE):
             pool.append((r["crop"], f"{lesbar(r['haupt_synset'])} + {', '.join(r['klassen'])}", r["klassen"][0],
-                         r["original"], tuple(int(v) for v in r["box"])))
+                         r["original"], tuple(int(v) for v in r["box"]), lesbar(r["haupt_synset"]), list(r["klassen"])))
     return pool
 
 
