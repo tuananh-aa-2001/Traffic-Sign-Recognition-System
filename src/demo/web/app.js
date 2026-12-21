@@ -1,4 +1,5 @@
-// Oberfläche des Demonstrators: Foto laden, Schildmast umrahmen, Ausschnitt an /api/erkennen schicken.
+// Oberfläche des Demonstrators: Foto laden, Schildmast umrahmen (oder vom YOLO-Detektor finden lassen),
+// Ausschnitt an /api/erkennen schicken.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +12,8 @@ let massstab = 1;       // Bildpixel -> Leinwandpixel
 let rahmen = null;      // Auswahl in Bildpixeln {x, y, w, h}
 let start = null;       // Startpunkt beim Ziehen
 let label = null;       // Label des gewählten Testbeispiels (sonst null)
+let funde = [];         // vom Detektor gefundene Rahmen in Bildpixeln {x, y, w, h, score}
+let detektor = false;   // meldet /api/info, ob der YOLO-Detektor geladen ist
 
 const prozent = (p) => `${Math.round(p * 100)} %`;
 
@@ -21,10 +24,13 @@ function ladeFoto(url) {
     img.onload = () => {
       foto = img;
       rahmen = null;
+      funde = [];
+      $("fund-info").hidden = true;
       buehne.classList.remove("leer");
       zeichneNeu();
       $("erkennen").disabled = false;
       $("zuruecksetzen").disabled = false;
+      $("finden").disabled = !detektor;
       fertig();
     };
     img.onerror = fehler;
@@ -39,6 +45,7 @@ function zeichneNeu() {
   leinwand.width = Math.round(foto.naturalWidth * massstab);
   leinwand.height = Math.round(foto.naturalHeight * massstab);
   ctx.drawImage(foto, 0, 0, leinwand.width, leinwand.height);
+  zeichneFunde();
   if (rahmen) {
     const r = { x: rahmen.x * massstab, y: rahmen.y * massstab, w: rahmen.w * massstab, h: rahmen.h * massstab };
     ctx.fillStyle = "rgba(0, 0, 0, 0.55)";                         // außerhalb der Auswahl abdunkeln
@@ -50,6 +57,32 @@ function zeichneNeu() {
     ctx.lineWidth = 2;
     ctx.strokeRect(r.x, r.y, r.w, r.h);
   }
+}
+
+// Gefundene Rahmen gestrichelt mit Score; der gewählte wird danach wie ein Hand-Rahmen hervorgehoben.
+function zeichneFunde() {
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.font = "600 12px system-ui, sans-serif";
+  funde.forEach((f) => {
+    const x = f.x * massstab, y = f.y * massstab, w = f.w * massstab, h = f.h * massstab;
+    ctx.strokeStyle = "#ffd400";
+    ctx.strokeRect(x, y, w, h);
+    const text = `${Math.round(f.score * 100)} %`;
+    const tb = ctx.measureText(text).width + 8;
+    const ty = y >= 18 ? y - 18 : y;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+    ctx.fillRect(x, ty, tb, 18);
+    ctx.fillStyle = "#ffd400";
+    ctx.fillText(text, x + 4, ty + 13);
+  });
+  ctx.restore();
+}
+
+function fundUnter(p) {   // kleinster gefundener Rahmen unter dem Punkt (bei Überlappung der innere)
+  const treffer = funde.filter((f) => p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h);
+  return treffer.sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
 }
 
 // ---------------------------------------------------------------- Schildmast umrahmen
@@ -66,14 +99,28 @@ leinwand.addEventListener("pointerdown", (ev) => {
   start = bildpunkt(ev);
 });
 leinwand.addEventListener("pointermove", (ev) => {
-  if (!start) return;
+  if (!start) {
+    if (foto && funde.length) leinwand.style.cursor = fundUnter(bildpunkt(ev)) ? "pointer" : "";
+    return;
+  }
   const p = bildpunkt(ev);
   rahmen = { x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) };
   zeichneNeu();
 });
-leinwand.addEventListener("pointerup", () => {
+leinwand.addEventListener("pointerup", (ev) => {
+  const klick = !rahmen || rahmen.w < 8 || rahmen.h < 8;
+  const punkt = start ? bildpunkt(ev) : null;
   start = null;
-  if (rahmen && (rahmen.w < 8 || rahmen.h < 8)) rahmen = null;   // ein Klick ist keine Auswahl
+  if (klick) {
+    rahmen = null;                                                  // ein Klick ist keine Auswahl ...
+    const f = punkt && fundUnter(punkt);
+    if (f) {                                                        // ... außer auf einen gefundenen Rahmen
+      rahmen = { x: f.x, y: f.y, w: f.w, h: f.h };
+      zeichneNeu();
+      erkennen();
+      return;
+    }
+  }
   zeichneNeu();
 });
 $("zuruecksetzen").addEventListener("click", () => { rahmen = null; zeichneNeu(); });
@@ -91,6 +138,34 @@ buehne.addEventListener("drop", (ev) => {
   const f = ev.dataTransfer.files[0];
   if (f && f.type.startsWith("image/")) { markiereBeispiel(null); ladeFoto(URL.createObjectURL(f)); }
 });
+
+// ---------------------------------------------------------------- Schilder automatisch finden (YOLO)
+async function finden() {
+  const knopf = $("finden");
+  knopf.disabled = true;
+  $("fund-info").hidden = false;
+  $("fund-info").textContent = "Suche Schildmasten …";
+  try {
+    const blob = await (await fetch(foto.src)).blob();              // ganzes Foto (Datei oder Beispiel)
+    const form = new FormData();
+    form.append("bild", blob, "foto.png");
+    const res = await fetch("/api/finden", { method: "POST", body: form });
+    if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+    const d = await res.json();
+    const sx = foto.naturalWidth / d.breite, sy = foto.naturalHeight / d.hoehe;   // falls der Server anders dekodiert
+    funde = d.rahmen.map((b) => ({ x: b.x0 * sx, y: b.y0 * sy, w: (b.x1 - b.x0) * sx, h: (b.y1 - b.y0) * sy, score: b.score }));
+    rahmen = null;
+    zeichneNeu();
+    $("fund-info").textContent = funde.length
+      ? `${funde.length} Schildmast${funde.length === 1 ? "" : "en"} gefunden – Rahmen anklicken zum Erkennen (oder selbst umrahmen).`
+      : "Keine Schildmasten gefunden – bitte selbst umrahmen.";
+  } catch (fehler) {
+    $("fund-info").textContent = `Fehler bei der Suche: ${fehler.message}`;
+  } finally {
+    knopf.disabled = false;
+  }
+}
+$("finden").addEventListener("click", finden);
 
 // ---------------------------------------------------------------- Erkennen
 function ausschnitt() {
@@ -229,7 +304,12 @@ async function ladeBeispiele() {
 $("neue-beispiele").addEventListener("click", ladeBeispiele);
 
 fetch("/api/info").then((r) => r.json()).then((i) => {
-  $("modell").textContent = `Modell A · ResNet-18 · Epoche ${i.epoche} · ${i.n_haupt} Hauptschilder · ${i.n_zusatz} Zusatzzeichen`;
+  $("modell").textContent = `Modell A · ResNet-18 · Epoche ${i.epoche} · ${i.n_haupt} Hauptschilder · ${i.n_zusatz} Zusatzzeichen` +
+    (i.detektor ? " · YOLO-Detektor" : "");
+  detektor = Boolean(i.detektor);
+  $("finden").hidden = !detektor;
+  $("finden").disabled = !detektor || !foto;
+  document.querySelectorAll(".mit-detektor").forEach((e) => { e.hidden = !detektor; });
 });
 ladeBeispiele().then(async () => {
   const m = location.hash.match(/^#beispiel=(\d+)$/);   // z. B. für Screenshots: Beispiel N direkt erkennen

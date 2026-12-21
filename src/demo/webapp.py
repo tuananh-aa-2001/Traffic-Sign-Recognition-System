@@ -7,6 +7,10 @@ API:
   GET  /api/beispiele             bei jedem Aufruf neu gezogene echte Testausschnitte für die Beispielleiste
   GET  /api/beispiele/{nr}        Bild eines Beispiels
   POST /api/erkennen              Formular: bild (Datei), gradcam (bool) -> Erkennung, Regel, Grad-CAM als PNG
+  POST /api/finden                Formular: bild (ganzes Foto) -> Rahmen der Schildmasten (nur mit YOLO-Detektor)
+
+Der YOLO-Detektor (eine Klasse "schildmast", Gewichte models/yolo_mast.pt) ist optional: fehlen Gewichte oder
+ultralytics, läuft alles wie bisher mit dem Hand-Rahmen, und /api/info meldet detektor=false.
 
 Gestartet wird sie mit scripts/demo/webapp.py.
 """
@@ -82,16 +86,44 @@ def ziehe_beispiele(pool, n, rng=random):
     return auswahl
 
 
-def baue_app(demo, beispiele=(), n_beispiele=16) -> FastAPI:
+class MastDetektor:
+    """YOLO-Detektor für Schildmasten im ganzen Foto. finde(rgb) -> Liste {x0, y0, x1, y1, score} in Originalpixeln,
+    nach Score absteigend. In Tests durch ein Objekt mit derselben Methode ersetzbar."""
+
+    def __init__(self, gewichte: str, imgsz: int = 1280, conf: float = 0.25):
+        from ultralytics import YOLO
+        self.modell = YOLO(gewichte)
+        self.imgsz, self.conf = imgsz, conf
+
+    def finde(self, rgb: np.ndarray) -> list:
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)       # ultralytics erwartet numpy-Bilder in BGR
+        r = self.modell.predict(bgr, imgsz=self.imgsz, conf=self.conf, device="cpu", verbose=False)[0]
+        rahmen = [{"x0": round(x0, 1), "y0": round(y0, 1), "x1": round(x1, 1), "y1": round(y1, 1), "score": round(s, 3)}
+                  for (x0, y0, x1, y1), s in zip(r.boxes.xyxy.tolist(), r.boxes.conf.tolist())]
+        return sorted(rahmen, key=lambda b: -b["score"])
+
+
+def lade_detektor(gewichte: str):
+    """MastDetektor, wenn die Gewichte existieren und ultralytics importierbar ist, sonst None."""
+    if not gewichte or not os.path.exists(gewichte):
+        return None
+    try:
+        return MastDetektor(gewichte)
+    except ImportError:
+        return None
+
+
+def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None) -> FastAPI:
     """demo: Demonstrator; beispiele: Pool echter Testausschnitte als (Pfad, Beschriftung, Klasse), aus dem
-    /api/beispiele bei jedem Aufruf n_beispiele zieht."""
+    /api/beispiele bei jedem Aufruf n_beispiele zieht; detektor: optionaler MastDetektor (oder None)."""
     app = FastAPI(title="Schildkombinationen", docs_url=None, redoc_url=None)
     sperre = threading.Lock()            # Grad-CAM nutzt Gradienten am gemeinsamen Modell
     beispiele = list(beispiele)
 
     @app.get("/api/info")
     def info():
-        return {"epoche": demo.epoche, "n_haupt": len(demo.haupt_klassen), "n_zusatz": len(demo.zusatz_klassen)}
+        return {"epoche": demo.epoche, "n_haupt": len(demo.haupt_klassen), "n_zusatz": len(demo.zusatz_klassen),
+                "detektor": detektor is not None}
 
     @app.get("/api/beispiele")
     def beispiel_liste():
@@ -104,15 +136,27 @@ def baue_app(demo, beispiele=(), n_beispiele=16) -> FastAPI:
             raise HTTPException(404, "kein Beispiel mit dieser Nummer")
         return FileResponse(beispiele[nr][0], headers={"Cache-Control": "no-cache"})
 
-    @app.post("/api/erkennen")
-    async def erkennen(bild: UploadFile = File(...), gradcam: bool = Form(True)):
+    async def lies_bild(bild: UploadFile) -> np.ndarray:
         daten = await bild.read()
         if len(daten) > MAX_BYTES:
             raise HTTPException(413, "Bild größer als 15 MB")
         try:
-            rgb = dekodiere(daten)
+            return dekodiere(daten)
         except ValueError as fehler:
             raise HTTPException(400, str(fehler))
+
+    @app.post("/api/finden")
+    async def finden(bild: UploadFile = File(...)):
+        if detektor is None:
+            raise HTTPException(503, "kein Detektor geladen (models/yolo_mast.pt oder ultralytics fehlt)")
+        rgb = await lies_bild(bild)
+        with sperre:
+            rahmen = detektor.finde(rgb)
+        return {"breite": rgb.shape[1], "hoehe": rgb.shape[0], "rahmen": rahmen}
+
+    @app.post("/api/erkennen")
+    async def erkennen(bild: UploadFile = File(...), gradcam: bool = Form(True)):
+        rgb = await lies_bild(bild)
         with sperre:
             e = demo.vorhersage(rgb)
             cam = demo.grad_cam(rgb, "zusatz" if e["zusatz"] else "haupt") if gradcam else None

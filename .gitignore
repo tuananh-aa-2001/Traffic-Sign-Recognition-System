@@ -99,3 +99,7 @@ multitask_ergebnisse/**/*.pth
 # Lokale Arbeitsregeln für Claude
 CLAUDE.md
 multitask_ergebnisse/
+
+# YOLO-Datensatz (scripts/daten/yolo_daten.py)
+data/yolo/
+data/yolo_probe/

@@ -79,3 +79,45 @@ def test_gruende_nennen_ursache():
     unsicher = {"haupt": [("Parken", 0.3)], "zusatz_knapp": [("PKW", 0.45)]}
     g = gruende(unsicher)
     assert len(g) == 2 and "30 %" in g[0] and "PKW (45 %)" in g[1]
+
+
+class FakeDetektor:
+    """Ersetzt den YOLO-Detektor: liefert feste Rahmen und merkt sich die Bildgröße."""
+    def __init__(self):
+        self.groessen = []
+
+    def finde(self, rgb):
+        self.groessen.append(rgb.shape)
+        return [{"x0": 10.0, "y0": 5.0, "x1": 40.0, "y1": 80.0, "score": 0.9}]
+
+
+def app_mit(tmp_path, detektor):
+    m = MultiTaskResNet(2, 1, pretrained=False)
+    pfad = os.path.join(tmp_path, "modell.pth")
+    torch.save({"model": m.state_dict(), "config": {"data": {"image_size": 64, "clahe": True}}, "epoche": 1,
+                "haupt_klassen": ["Parken", "Gehweg"], "zusatz_klassen": ["Rad frei"]}, pfad)
+    return TestClient(baue_app(Demonstrator(pfad), [], detektor=detektor))
+
+
+def test_finden_mit_fake_detektor(tmp_path):
+    fake = FakeDetektor()
+    c = app_mit(tmp_path, fake)
+    assert c.get("/api/info").json()["detektor"] is True
+    r = c.post("/api/finden", files={"bild": ("foto.png", png(120, 200), "image/png")})
+    assert r.status_code == 200
+    assert r.json() == {"breite": 200, "hoehe": 120,
+                        "rahmen": [{"x0": 10.0, "y0": 5.0, "x1": 40.0, "y1": 80.0, "score": 0.9}]}
+    assert fake.groessen == [(120, 200, 3)]
+    assert c.post("/api/finden", files={"bild": ("a.png", b"kein bild", "image/png")}).status_code == 400
+
+
+def test_ohne_detektor_meldet_info_false_und_finden_503(client):
+    assert client.get("/api/info").json()["detektor"] is False
+    r = client.post("/api/finden", files={"bild": ("foto.png", png(), "image/png")})
+    assert r.status_code == 503
+
+
+def test_lade_detektor_ohne_gewichte_gibt_none(tmp_path):
+    from src.demo.webapp import lade_detektor
+    assert lade_detektor(os.path.join(tmp_path, "fehlt.pt")) is None
+    assert lade_detektor("") is None

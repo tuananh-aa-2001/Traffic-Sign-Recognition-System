@@ -7,6 +7,7 @@ Packt in data/colab_daten.zip:
   data/synthetisch_alle/            synthetische Zusatzbilder (synthetische_zusatzbilder.py)
   data/synthetisch_v2/              dasselbe mit Zahlen, Farben und Schärfe nach echten Fotos (falls vorhanden)
   data/synthetisch_v3/              v2 plus gestapelte Zusatzschilder (falls vorhanden)
+  data/yolo/                        ganze Fotos mit YOLO-Labels für den Schildmast-Detektor (yolo_daten.py, falls vorhanden)
   configs/mapillary_to_synset.csv   Zuordnung Mapillary -> Synset
 
 Die ZIP danach in Google Drive nach MyDrive/dlacv_gtsrb/ hochladen.
@@ -27,7 +28,8 @@ with zipfile.ZipFile(ZIEL, "w", zipfile.ZIP_STORED) as z:     # JPEGs sind schon
     n = 0
     for root, _, files in [*os.walk("crops"), *os.walk(os.path.join("data", "synthetisch_alle")),
                           *os.walk(os.path.join("data", "synthetisch_v2")),
-                          *os.walk(os.path.join("data", "synthetisch_v3"))]:
+                          *os.walk(os.path.join("data", "synthetisch_v3")),
+                          *os.walk(os.path.join("data", "yolo"))]:
         if os.path.basename(root).startswith("_"):            # _kontrolle, _kontrolle_gerettet
             continue
         for name in files:

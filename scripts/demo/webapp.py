@@ -6,6 +6,7 @@ http://127.0.0.1:8000
 
   python scripts/demo/webapp.py
   python scripts/demo/webapp.py --modell models/multitask/modell.pth --beispiele 16 --port 8000
+  python scripts/demo/webapp.py --detektor models/yolo_mast.pt    # optional: Schildmasten automatisch finden
 
 Die Beispielleiste wird bei jedem Neuladen der Seite neu gezogen (je Zusatzzeichen ein zufälliger Testausschnitt).
 """
@@ -19,7 +20,7 @@ import webbrowser
 import uvicorn
 
 from src.demo.vorhersage import Demonstrator
-from src.demo.webapp import baue_app
+from src.demo.webapp import baue_app, lade_detektor
 from src.utils.zielgruppen import lesbar
 
 
@@ -43,12 +44,16 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Demonstrator als Web-App")
     p.add_argument("--modell", default=os.path.join("models", "multitask", "modell.pth"))
     p.add_argument("--beispiele", type=int, default=16, help="Anzahl echter Testausschnitte in der Beispielleiste")
+    p.add_argument("--detektor", default=os.path.join("models", "yolo_mast.pt"),
+                   help="YOLO-Gewichte für „Schilder automatisch finden“ (optional, braucht ultralytics)")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--kein-browser", action="store_true", help="Browser nicht automatisch öffnen")
     a = p.parse_args()
     pool = beispiel_pool() if a.beispiele > 0 else []
     print(f"{len(pool)} echte Testausschnitte im Beispiel-Pool")
-    app = baue_app(Demonstrator(a.modell), pool, a.beispiele)
+    detektor = lade_detektor(a.detektor)
+    print(f"YOLO-Detektor: {a.detektor}" if detektor else "kein YOLO-Detektor (nur Hand-Rahmen)")
+    app = baue_app(Demonstrator(a.modell), pool, a.beispiele, detektor)
     if not a.kein_browser:
         webbrowser.open(f"http://127.0.0.1:{a.port}")
     uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning")

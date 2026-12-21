@@ -24,6 +24,7 @@
         <label class="knopf leise" for="datei">Foto wählen</label>
         <input type="file" id="datei" accept="image/*" hidden>
         <button class="knopf leise" id="zuruecksetzen" disabled>Ganzes Bild</button>
+        <button class="knopf leise" id="finden" disabled hidden title="YOLO sucht alle Schildmasten im Foto">Schilder automatisch finden</button>
         <label class="schalter"><input type="checkbox" id="gradcam" checked> Grad-CAM</label>
         <button class="knopf haupt" id="erkennen" disabled>Erkennen</button>
       </div>
@@ -31,10 +32,12 @@
         <canvas id="leinwand"></canvas>
         <div id="hinweis">
           <p class="gross">Foto hierher ziehen</p>
-          <p>oder „Foto wählen“ – dann den Schildmast mit der Maus umrahmen.<br>
+          <p>oder „Foto wählen“ – dann den Schildmast mit der Maus umrahmen<span class="mit-detektor" hidden><br>
+             oder „Schilder automatisch finden“ und einen gefundenen Rahmen anklicken</span>.<br>
              Schneller: unten ein Beispiel anklicken.</p>
         </div>
       </div>
+      <p id="fund-info" hidden></p>
       <div class="beispielkopf">
         <h3>Beispiele aus dem echten Testsatz <span class="klein">Aachen, Eifel, Köln</span></h3>
         <button class="knopf leise klein-knopf" id="neue-beispiele" title="Andere zufällige Beispiele ziehen">↻ Neue Beispiele</button>
