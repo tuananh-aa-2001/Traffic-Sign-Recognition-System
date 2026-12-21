@@ -12,6 +12,7 @@ let massstab = 1;       // Bildpixel -> Leinwandpixel
 let rahmen = null;      // Auswahl in Bildpixeln {x, y, w, h}
 let start = null;       // Startpunkt beim Ziehen
 let label = null;       // Label des gewählten Testbeispiels (sonst null)
+let labelRahmen = null; // geprüfter Mast des Beispiels; das Label gilt nur für diesen Rahmen
 let funde = [];         // vom Detektor gefundene Rahmen in Bildpixeln {x, y, w, h, score}
 let detektor = false;   // meldet /api/info, ob der YOLO-Detektor geladen ist
 
@@ -239,7 +240,7 @@ function zeigeErgebnis(e) {
   $("warnung").hidden = !e.unsicher;
   if (e.unsicher) {
     $("warnung").replaceChildren(element("b", "", "Unsicheres Ergebnis. "), document.createTextNode(e.gruende.join(" ") +
-      (label ? "" : " Tipp: Rahmen eng um Hauptschild und alle Zusatzschilder ziehen.")));
+      (labelAktiv() ? "" : " Tipp: Rahmen eng um Hauptschild und alle Zusatzschilder ziehen.")));
   }
 
   $("hauptname").textContent = e.haupt[0].name;
@@ -264,8 +265,8 @@ function zeigeErgebnis(e) {
   $("camblock").hidden = !e.gradcam;
   if (e.gradcam) $("cam").src = e.gradcam;
 
-  $("label").hidden = !label;
-  if (label) $("label").replaceChildren(element("b", "", "Label im Testsatz:"), document.createTextNode(label));
+  $("label").hidden = !labelAktiv();
+  if (labelAktiv()) $("label").replaceChildren(element("b", "", "Label im Testsatz:"), document.createTextNode(label));
 
   $("haupt").replaceChildren(...e.haupt.map((h, i) => balken(h, i === 0)));
   $("vorhanden").textContent = `Zusatzschild ${e.zusatz_vorhanden >= 0.5 ? "erkannt" : "nicht erkannt"} (${prozent(e.zusatz_vorhanden)}); ein Zusatzzeichen zählt ab 50 %.`;
@@ -289,14 +290,10 @@ async function ladeBeispiele() {
       const k = element("button");
       k.title = b.label;
       const img = element("img");
-      img.src = b.url;
+      img.src = b.vorschau || b.url;         // ganzes Straßenfoto mit markiertem Mast, sonst der Ausschnitt
       img.alt = b.label;
       k.append(img);
-      k.addEventListener("click", async () => {
-        markiereBeispiel(k, b.label);
-        await ladeFoto(b.url);
-        erkennen();
-      });
+      k.addEventListener("click", () => zeigeBeispiel(b, k));
       return k;
     }));
   } finally {
@@ -304,6 +301,29 @@ async function ladeBeispiele() {
   }
 }
 $("neue-beispiele").addEventListener("click", ladeBeispiele);
+
+// Label nur zeigen, solange der vorgewählte Mast des Beispiels erkannt wird (nicht bei eigenem Rahmen)
+function labelAktiv() {
+  if (!label) return false;
+  if (!labelRahmen) return true;
+  return Boolean(rahmen) && ["x", "y", "w", "h"].every((k) => Math.abs(rahmen[k] - labelRahmen[k]) < 1);
+}
+
+// Beispiel öffnen: ganzes Foto laden, den geprüften Mast als Rahmen vorwählen und erkennen
+async function zeigeBeispiel(b, knopf = null) {
+  markiereBeispiel(knopf, b.label);
+  labelRahmen = null;
+  if (b.foto) {
+    await ladeFoto(b.foto);
+    const [x0, y0, x1, y1] = b.rahmen;
+    rahmen = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    labelRahmen = { ...rahmen };
+    zeichneNeu();
+  } else {
+    await ladeFoto(b.url);
+  }
+  erkennen();
+}
 
 fetch("/api/info").then((r) => r.json()).then((i) => {
   $("modell").textContent = `Modell A · ResNet-18 · Epoche ${i.epoche} · ${i.n_haupt} Hauptschilder · ${i.n_zusatz} Zusatzzeichen` +
@@ -315,5 +335,7 @@ fetch("/api/info").then((r) => r.json()).then((i) => {
 });
 ladeBeispiele().then(async () => {
   const m = location.hash.match(/^#beispiel=(\d+)$/);   // z. B. für Screenshots: Beispiel N direkt erkennen
-  if (m) { await ladeFoto(`/api/beispiele/${m[1]}`); erkennen(); }
+  if (m) {
+    zeigeBeispiel(await (await fetch(`/api/beispiele/${m[1]}/info`)).json());
+  }
 });

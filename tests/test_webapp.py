@@ -159,3 +159,21 @@ def test_ergaenze_baut_die_regel_aus_dem_text():
 def test_kein_ocr_ohne_zusatzschild():
     assert not braucht_ocr({"zusatz_vorhanden": 0.1, "zusatz": []})
     assert not braucht_ocr({"zusatz_vorhanden": 0.9, "zusatz": [("Rad frei", 0.9)]})
+
+
+def test_beispiel_mit_ganzem_foto(tmp_path):
+    haupt, zusatz = ["Parken", "Gehweg"], ["Rad frei"]
+    m = MultiTaskResNet(len(haupt), len(zusatz), pretrained=False)
+    pfad = os.path.join(tmp_path, "modell.pth")
+    torch.save({"model": m.state_dict(), "config": {"data": {"image_size": 64, "clahe": True}}, "epoche": 1,
+                "haupt_klassen": haupt, "zusatz_klassen": zusatz}, pfad)
+    foto, aus = os.path.join(tmp_path, "foto.jpg"), os.path.join(tmp_path, "aus.jpg")
+    cv2.imwrite(foto, np.full((300, 400, 3), 100, np.uint8))
+    cv2.imwrite(aus, np.full((60, 30, 3), 100, np.uint8))
+    c = TestClient(baue_app(Demonstrator(pfad), [(aus, "Parken + Rad frei", "Rad frei", foto, (100, 50, 130, 110))]))
+    b = c.get("/api/beispiele").json()[0]
+    assert b["rahmen"] == [100, 50, 130, 110] and b["foto"].endswith("/foto")
+    assert c.get(b["foto"]).status_code == 200
+    v = c.get(b["vorschau"])
+    assert v.status_code == 200 and v.headers["content-type"] == "image/jpeg"
+    assert c.get("/api/beispiele/5/vorschau").status_code == 404

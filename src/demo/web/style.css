@@ -79,14 +79,14 @@ h4 { margin: 14px 0 6px; font-size: .85rem; color: var(--grau); }
 
 .beispielkopf { display: flex; justify-content: space-between; align-items: center; margin: 16px 0 8px; }
 .beispielkopf .klein { margin-left: 6px; }
-.beispiele { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.beispiele { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .beispiele button {
   border: 2px solid transparent; border-radius: 8px; padding: 0; background: var(--flaeche); cursor: pointer;
-  aspect-ratio: 1; overflow: hidden; transition: border-color .15s, transform .15s;
+  aspect-ratio: 4 / 3; overflow: hidden; transition: border-color .15s, transform .15s;
 }
 .beispiele button:hover { border-color: var(--tuerkis); transform: translateY(-2px); }
 .beispiele button.aktiv { border-color: var(--tuerkis); box-shadow: 0 0 0 3px var(--tuerkis-hell); }
-.beispiele img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.beispiele img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* ---------------------------------------------------------------- Ergebnis */
 .ergebnis { position: relative; }

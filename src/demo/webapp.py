@@ -5,7 +5,10 @@ Web-App des Demonstrators: FastAPI-Backend um Demonstrator (src/demo/vorhersage.
 API:
   GET  /api/info                  Modell (Epoche, Anzahl Klassen)
   GET  /api/beispiele             bei jedem Aufruf neu gezogene echte Testausschnitte für die Beispielleiste
-  GET  /api/beispiele/{nr}        Bild eines Beispiels
+  GET  /api/beispiele/{nr}        Bild eines Beispiels (Ausschnitt)
+  GET  /api/beispiele/{nr}/info   Beschriftung, Foto und Rahmen eines Beispiels
+  GET  /api/beispiele/{nr}/foto   ganzes Straßenfoto des Beispiels (falls vorhanden)
+  GET  /api/beispiele/{nr}/vorschau  verkleinertes Straßenfoto mit markiertem Schildmast für die Beispielleiste
   POST /api/erkennen              Formular: bild (Datei), gradcam (bool) -> Erkennung, Regel, Grad-CAM als PNG
   POST /api/finden                Formular: bild (ganzes Foto) -> Rahmen der Schildmasten (nur mit YOLO-Detektor)
 
@@ -24,7 +27,7 @@ import threading
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from src.demo.ocr import braucht_ocr, ergaenze
@@ -77,10 +80,10 @@ def gruende(e: dict) -> list:
 
 def ziehe_beispiele(pool, n, rng=random):
     """Zufällige Auswahl für die Beispielleiste: reihum je ein zufälliges Bild pro Zusatzzeichen, damit viele
-    verschiedene Klassen vorkommen, in zufälliger Reihenfolge. pool: Liste (Pfad, Beschriftung, Klasse).
+    verschiedene Klassen vorkommen, in zufälliger Reihenfolge. pool: Liste (Pfad, Beschriftung, Klasse, ...).
     Gibt die Indizes in pool zurück."""
     je_klasse = {}
-    for i, (_, _, klasse) in enumerate(pool):
+    for i, (_, _, klasse, *_) in enumerate(pool):
         je_klasse.setdefault(klasse, []).append(i)
     stapel = [rng.sample(idx, len(idx)) for idx in je_klasse.values()]
     rng.shuffle(stapel)
@@ -119,7 +122,8 @@ def lade_detektor(gewichte: str):
 
 
 def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None, leser=None) -> FastAPI:
-    """demo: Demonstrator; beispiele: Pool echter Testausschnitte als (Pfad, Beschriftung, Klasse), aus dem
+    """demo: Demonstrator; beispiele: Pool echter Testausschnitte als (Pfad, Beschriftung, Klasse) oder
+    (Pfad, Beschriftung, Klasse, ganzes Foto, Rahmen x0 y0 x1 y1), aus dem
     /api/beispiele bei jedem Aufruf n_beispiele zieht; detektor: optionaler MastDetektor (oder None);
     leser: optionaler TextLeser (src/demo/ocr.py) für Zusatzschilder mit Schrift (oder None)."""
     app = FastAPI(title="Schildkombinationen", docs_url=None, redoc_url=None)
@@ -131,15 +135,52 @@ def baue_app(demo, beispiele=(), n_beispiele=16, detektor=None, leser=None) -> F
         return {"epoche": demo.epoche, "n_haupt": len(demo.haupt_klassen), "n_zusatz": len(demo.zusatz_klassen),
                 "detektor": detektor is not None, "ocr": leser is not None}
 
+    vorschauen = {}
+
+    def hat_foto(nr):
+        return len(beispiele[nr]) >= 5 and os.path.exists(beispiele[nr][3])
+
+    def eintrag(i):
+        b = {"nr": i, "url": f"/api/beispiele/{i}", "label": beispiele[i][1]}
+        if hat_foto(i):
+            b.update(foto=f"/api/beispiele/{i}/foto", vorschau=f"/api/beispiele/{i}/vorschau",
+                     rahmen=list(beispiele[i][4]))
+        return b
+
     @app.get("/api/beispiele")
     def beispiel_liste():
-        return [{"nr": i, "url": f"/api/beispiele/{i}", "label": beispiele[i][1]}
-                for i in ziehe_beispiele(beispiele, n_beispiele)]
+        return [eintrag(i) for i in ziehe_beispiele(beispiele, n_beispiele)]
+
+    @app.get("/api/beispiele/{nr}/info")
+    def beispiel_info(nr: int):
+        pruefe(nr)
+        return eintrag(nr)
+
+    def pruefe(nr, foto=False):
+        if not 0 <= nr < len(beispiele) or (foto and not hat_foto(nr)):
+            raise HTTPException(404, "kein Beispiel mit dieser Nummer")
+
+    @app.get("/api/beispiele/{nr}/foto")
+    def beispiel_foto(nr: int):
+        pruefe(nr, foto=True)
+        return FileResponse(beispiele[nr][3], headers={"Cache-Control": "no-cache"})
+
+    @app.get("/api/beispiele/{nr}/vorschau")
+    def beispiel_vorschau(nr: int):
+        pruefe(nr, foto=True)
+        if nr not in vorschauen:
+            bild = cv2.imread(beispiele[nr][3])
+            x0, y0, x1, y1 = beispiele[nr][4]
+            d = max(3, bild.shape[1] // 120)
+            cv2.rectangle(bild, (x0 - d, y0 - d), (x1 + d, y1 + d), (170, 170, 0), d)
+            f = 360 / bild.shape[1]
+            klein = cv2.resize(bild, (360, round(bild.shape[0] * f)), interpolation=cv2.INTER_AREA)
+            vorschauen[nr] = cv2.imencode(".jpg", klein, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+        return Response(vorschauen[nr], media_type="image/jpeg")
 
     @app.get("/api/beispiele/{nr}")
     def beispiel_bild(nr: int):
-        if not 0 <= nr < len(beispiele):
-            raise HTTPException(404, "kein Beispiel mit dieser Nummer")
+        pruefe(nr)
         return FileResponse(beispiele[nr][0], headers={"Cache-Control": "no-cache"})
 
     async def lies_bild(bild: UploadFile) -> np.ndarray:
