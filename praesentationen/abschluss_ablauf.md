@@ -13,15 +13,16 @@ Geschätzt aus den Sprechernotizen bei 120 Wörtern pro Minute, plus Zeit für K
 | 4–6 | Endergebnis mit Beispielen, Makro-F1 je Klasse, was geholfen hat | 4,0 | 7:30 |
 | 7 | Synthetische Zusatzbilder | 1,5 | 9:00 |
 | 8 | YOLO-Detektor für ganze Fotos | 1,5 | 10:30 |
-| 9 | **Live-Demo** | 6,5 | 17:00 |
-| 10 | Fazit und Grenzen | 1,5 | 18:30 |
-| 11–12 | Quellen, Dank | 0,5 | 19:00 |
+| 9 | Texterkennung (OCR) für Zusatzschilder mit Schrift | 1,0 | 11:30 |
+| 10 | **Live-Demo** | 6,0 | 17:30 |
+| 11 | Fazit und Grenzen | 1,5 | 19:00 |
+| 12–13 | Quellen, Dank | 0,5 | 19:30 |
 
 Seit der Zwischenpräsentation gekürzt: Problem, Forschungsfrage, Verwandte Arbeiten, Daten, Training, E1 und die E4-Lernkurve wurden am 15.12. gezeigt oder stehen im Bericht; Folie 2 fasst sie zusammen. Folien haben eine Aussage als Titel, ein Bild oder Diagramm und kaum Text; das Gesagte steht in den Sprechernotizen.
 
-Puffer: 1 Minute. Wird es bei der Generalprobe zu lang, zuerst die Demo auf Fotos 1, 6 und Szene 7 beschränken.
+Puffer: 0,5 Minuten. Wird es bei der Generalprobe zu lang, zuerst die Demo auf Fotos 1, 6 und Szene 7 beschränken.
 
-## Live-Demo (Folie 9, etwa 6 Minuten)
+## Live-Demo (Folie 10, etwa 6 Minuten)
 
 Vorher starten, nicht erst während des Vortrags:
 
@@ -38,7 +39,7 @@ Fotos in `praesentationen/demo_fotos/` (ganze Straßenfotos aus dem echten Tests
 | 3 | `3_parken_schwerbehinderte.jpg` | Parken + Schwerbehinderte → gilt nur für Schwerbehinderte mit Parkausweis | Grad-CAM einblenden: Die Karte zeigt, welche Bildbereiche die stärkste Zusatzzeichen-Vorhersage tragen. |
 | 4 | `4_abschleppen_fehler.jpg` | Eingeschränktes Halteverbot + Abschleppen: der vordere Mast wird jetzt erkannt (69 %), der zweite Mast mit demselben Zusatzzeichen nicht | Früher hielt das Netz Abschleppen für „PKW frei“; die synthetischen Zusatzbilder haben das behoben, aber noch nicht zuverlässig. |
 | 6 | `6_szene_kreuzung_bus.jpg` | Gefahrenstelle + Bus, erkannt als „Straßenbahn“ (74 %) → falsche Regel | Ehrlicher Fehlerfall: Bus- und Straßenbahn-Piktogramm sehen sich ähnlich. Genau das steht unter Grenzen. |
-| 9 | `9_vorfahrt_stop80m_unsicher.jpg` | Vorfahrt gewähren (87 %) + „STOP 80 m“: Zusatzschild sicher erkannt (97 %), Art aber nur „Text“ 41–49 % / „Zeitangabe“ 32 % → Hinweis „unsicher“, keine Regel geraten | Grenzfall statt Fehler: Diese Form der Entfernungsangabe (VZ 1004-32) kommt im Training kaum vor. Das Modell rät nicht, sondern warnt – genau so soll es sein. Mastrahmen eng ziehen, nicht die automatische Suche nehmen (teilt den Mast in zwei Rahmen). |
+| 9 | `9_vorfahrt_stop80m_unsicher.jpg` | Vorfahrt gewähren (87 %) + „STOP 80 m“: Modell A allein schwankt zwischen „Text“ und „Zeitangabe“; die Texterkennung liest „STOP 80m“ → Entfernung, Regel „Halt in 80m“, nicht mehr unsicher | Zeigt die zweite Stufe: Wo das Netz zu wenige Beispiele hatte, liest OCR die Schrift. Mastrahmen eng ziehen, nicht die automatische Suche nehmen (teilt den Mast in zwei Rahmen). Mit `--ohne-ocr` gestartet wäre es wieder der unsichere Grenzfall. |
 
 Stand 21.12.2026 mit Modell A `endmodell_synth`; Fotos 1–3 unverändert richtig (91–95 %).
 
@@ -54,7 +55,7 @@ Volle Straßenszenen aus dem Testsatz mit Fußgängern, Radfahrern und Autos (eb
 
 Geprüft am 21.12.2026 mit `models/yolo_mast.pt`: Der Detektor findet in allen vier Szenen die Hauptmasten (Szene 5: 4 Rahmen, 6: 3, 7: 12, 8: 2). **Für die Demo Szene 7 nehmen:** 12 Schilder gefunden, Geradeaus + LKW (93 %), Vorfahrtstraße, Tempo 30 und Parken richtig. Bei Szene 8 schneidet der Rahmen die unteren Zusatzschilder ab (erkannt wird nur Fußgängerzone + Rad frei). Kleine Fehlrahmen (z. B. „Stop“ 27 %) sind als „unsicher“ markiert. Falls der Knopf versagt: mit der Maus rahmen.
 
-Falls etwas nicht klappt: In der Beispielleiste der App liegen 16 echte Testausschnitte, ein Klick erkennt sofort. Fällt die App ganz aus, Folie 9 zeigt dasselbe Beispiel wie Foto 1 als Bild.
+Falls etwas nicht klappt: In der Beispielleiste der App liegen 16 echte Testbeispiele als ganze Fotos, ein Klick wählt den Mast vor und erkennt sofort. Fällt die App ganz aus, Folie 10 zeigt dasselbe Beispiel wie Foto 1 als Bild.
 
 ## Checkliste Vortragsrechner
 

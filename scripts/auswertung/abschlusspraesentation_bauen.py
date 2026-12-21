@@ -74,6 +74,8 @@ QUELLEN = [
     "detection,“ in Proc. IEEE CVPR, 2016, S. 779–788, doi: 10.1109/CVPR.2016.91.",
     "[11] G. Jocher, A. Chaurasia und J. Qiu, Ultralytics YOLOv8, Software, AGPL-3.0. [Online]. Verfügbar: "
     "https://github.com/ultralytics/ultralytics. Zugriff: 21.12.2026.",
+    "[12] JaidedAI, EasyOCR, Software, Version 1.7.2, Apache-2.0. [Online]. Verfügbar: "
+    "https://github.com/JaidedAI/EasyOCR. Zugriff: 21.12.2026.",
     "Bibliografische Angaben geprüft über Crossref am 05.12. und 21.12.2026.",
 ]
 
@@ -88,7 +90,8 @@ for sh in titel.shapes:
 titel.notes_slide.notes_text_frame.text = (
     "Frage und Ansatz kennen Sie aus der Zwischenpräsentation; ich fasse sie in einer Folie zusammen und zeige dann "
     "nur, was seitdem dazugekommen ist: geprüfte Labels und nachgeladene seltene Klassen, synthetische "
-    "Zusatzbilder, das Endmodell, einen Detektor für ganze Fotos und zum Schluss den Demonstrator live.")
+    "Zusatzbilder, das Endmodell, einen Detektor für ganze Fotos, eine Texterkennung für Zusatzschilder mit Schrift "
+    "und zum Schluss den Demonstrator live.")
 for sh in dank.shapes:
     if sh.has_text_frame and "Einstiegspräsentation" in sh.text_frame.text:
         ersetze(sh, "Einstiegspräsentation", "Abschlusspräsentation")
@@ -325,7 +328,7 @@ for i, (name, _, _) in enumerate(werte):
     pt.format.fill.solid()
     pt.format.fill.fore_color.theme_color = MSO_THEME_COLOR.TEXT_1 if "Pfeil" in name else MSO_THEME_COLOR.ACCENT_1
 t = f.text(s, L + 6900000, 1600000, B - 6900000, 2000000,
-           ["Abschleppen: F1 von 0 auf 0,60", "Text, Zeitangabe: weiter 0"], 18)
+           ["Abschleppen: F1 von 0 auf 0,60", "Text, Zeitangabe: ohne Texterkennung 0"], 18)
 f.anim.append((s, [[gf], [t]]))
 f.quelle(s, "F1 je Zusatzzeichen auf den echten Testfotos. In Klammern: echte Trainingsbilder der Klasse.")
 analyse = s
@@ -386,6 +389,30 @@ f.quelle(s, "YOLOv8n [10], [11], trainiert auf 3.128 Fotos mit Masten aus eigene
             "Test: 650 Masten in 567 Fotos. Foto: [2] Mapillary, CC BY-SA 4.0")
 yolo = s
 
+# ---------------------------------------------------------------- Texterkennung
+s = f.neue_folie("Texterkennung liest die Schrift mit",
+    "Text- und Zeitschilder erkennt das Netz kaum, weil es davon nur eine Handvoll echter Bilder gibt. Deshalb gibt es "
+    "eine zweite Stufe: Sieht Modell A ein Zusatzschild, ist aber bei der Art unsicher, liest EasyOCR den Ausschnitt. "
+    "Der ganze Text wird dann nach den Mustern der amtlichen Zusatzzeichen zerlegt: „Lieferverkehr frei“ wird zur "
+    "Ausnahme, „Mo bis Fr 7 bis 19 Uhr“ zur Bedingung, „800 m“ unter einem Gefahrzeichen zur Entfernung, alles andere "
+    "erscheint wörtlich als Hinweis. Hier ein Testbild: gelesen wird „Anlieger“, das kleine „frei“ darunter nicht, "
+    "deshalb steht es nur als Hinweis da und nicht als Ausnahme. Auf dem Test wird kein richtiges Ergebnis schlechter; "
+    "bei den 38 Schildern mit Schrift sind 16 statt 12 richtig. Der Engpass ist das Lesen selbst: Kleine, ferne Schilder "
+    "bleiben unlesbar.")
+bh = 3900000
+b = f.bild(s, f"{BILDER}/ocr_beispiel.png", L, 1400000, h=bh)
+bw = int(bh * 642 / 438)
+tab = f.tabelle(s, [("", "ohne", "mit OCR"),
+                    ("Zusatz exakt", "85,8 %", "86,5 %"),
+                    ("Schilder mit Schrift", "12 / 38", "16 / 38"),
+                    ("verschlechtert", "", "0")],
+                L + bw + 300000, 1400000, B - bw - 300000, 1700000,
+                [2000000, 900000, B - bw - 300000 - 2900000], 16)
+f.anim.append((s, [[b], [tab]]))
+f.quelle(s, "EasyOCR [12], dann Regeln nach den amtlichen Zusatzzeichen; 650 Testausschnitte. "
+            "Foto: [2] Mapillary, CC BY-SA 4.0")
+ocr = s
+
 # ---------------------------------------------------------------- Demonstrator
 s = f.neue_folie("Live-Demo",
     "Jetzt live. Der Demonstrator ist eine eigene Web-App: ein FastAPI-Backend mit dem Modell und eine Oberfläche im "
@@ -419,16 +446,17 @@ k1 = [f.kopf(s, L, 1450000, w, 450000, "Ergebnis"),
              ["Ab etwa 100 echten Bildern je Zusatzzeichen: Zielgruppe 94 %",
               "Hauptschild aus synthetischen Bildern: 98 %",
               "Synthetische Zusatzbilder: Makro-F1 0,64 auf 0,70",
-              "Detektor findet 98 % der Masten"], 20)]
+              "Detektor findet 98 % der Masten",
+              "Texterkennung: 16 statt 12 von 38 Schrift-Schildern"], 20)]
 k2 = [f.kopf(s, L + w + 600000, 1450000, w, 450000, "Grenzen"),
       f.text(s, L + w + 600000, 2000000, w, 3600000,
              ["Seltene Klassen: 1 bis 9 Testbilder",
               "Doppelschilder: 1 von 19 exakt",
-              "Text und Zeitangabe nicht erkannt",
+              "Schrift nur auf großen Schildern lesbar",
               "Nur in NRW getestet"], 20)]
 f.anim.append((s, [k1, k2]))
 fazit = s
 
-f.ordnen([titel, ansatz, labels, ergebnis, analyse, geholfen, synth, yolo, demo, fazit, quellen, dank],
+f.ordnen([titel, ansatz, labels, ergebnis, analyse, geholfen, synth, yolo, ocr, demo, fazit, quellen, dank],
          weglassen=[daten_alt, problem, frage, verwandt, daten, training, beispiele, e1, e4])
 print("ok", f.speichern(OUT), "Folien ->", OUT)
