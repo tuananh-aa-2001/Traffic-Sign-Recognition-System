@@ -157,6 +157,7 @@ buehne.addEventListener("drop", (ev) => {
 
 // ---------------------------------------------------------------- Schilder automatisch finden (YOLO)
 async function finden() {
+  const nr = ladeNr;                     // gehört zu diesem Foto; ein danach geladenes verwirft das Ergebnis
   const knopf = $("finden");
   knopf.disabled = true;
   status("Suche Schildmasten …");
@@ -167,6 +168,7 @@ async function finden() {
     const res = await fetch("/api/finden", { method: "POST", body: form });
     if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
     const d = await res.json();
+    if (nr !== ladeNr) return;                           // inzwischen ein anderes Foto geladen
     const sx = foto.naturalWidth / d.breite, sy = foto.naturalHeight / d.hoehe;   // falls der Server anders dekodiert
     funde = d.rahmen.map((b) => ({ x: b.x0 * sx, y: b.y0 * sy, w: (b.x1 - b.x0) * sx, h: (b.y1 - b.y0) * sy, score: b.score }));
     rahmen = null;
@@ -193,8 +195,10 @@ function ausschnitt() {
 }
 
 let vorschauUrl = null;
+let erkennNr = 0;       // nur die Antwort der zuletzt gestarteten Erkennung wird angezeigt
 
 async function erkennen() {
+  const nr = ++erkennNr;
   const knopf = $("erkennen");
   knopf.disabled = true;
   $("laedt").hidden = false;
@@ -206,18 +210,23 @@ async function erkennen() {
     form.append("ganzes_bild", !rahmen);                 // ohne Rahmen keine Texterkennung (Ladenschilder)
     const res = await fetch("/api/erkennen", { method: "POST", body: form });
     if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+    const ergebnis = await res.json();
+    if (nr !== erkennNr) return;                         // überholt: eine neuere Erkennung läuft oder ist fertig
     if (vorschauUrl) URL.revokeObjectURL(vorschauUrl);
     vorschauUrl = URL.createObjectURL(blob);
     $("vorschau").src = vorschauUrl;
-    zeigeErgebnis(await res.json());
+    zeigeErgebnis(ergebnis);
   } catch (fehler) {
+    if (nr !== erkennNr) return;
     $("fehler").textContent = `Fehler: ${fehler.message}`;
     $("fehler").hidden = false;
     $("leer").hidden = false;
     $("inhalt").hidden = true;
   } finally {
-    knopf.disabled = false;
-    $("laedt").hidden = true;
+    if (nr === erkennNr) {
+      knopf.disabled = false;
+      $("laedt").hidden = true;
+    }
   }
 }
 $("erkennen").addEventListener("click", erkennen);

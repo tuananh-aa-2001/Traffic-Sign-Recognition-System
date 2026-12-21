@@ -211,3 +211,16 @@ def test_parkschein_und_einzelbuchstaben():
     neu = ergaenze(e, lies("P", "mil Parkschein"), lambda z, g: regel("Parken", z, False, g))
     assert neu["ocr_anzeige"] == {TEXT: "nur mit Parkschein"}
     assert neu["regel"]["bedingungen"] == ["nur mit Parkschein"]
+
+
+def test_deute_faelle_aus_dem_dritten_code_review():
+    from src.demo.ocr import NAESSE, STRECKE, _anzeige
+    assert deute(lies("P Anlieger frei"), "Parken")["ausgenommen"] == ["Anlieger"]
+    d = deute(lies("Bei Nässe Anlieger frei"), "Parken")
+    assert d["ausgenommen"] == ["Anlieger"] and _anzeige(NAESSE, d) == "bei Nässe"
+    assert _anzeige(TEXT, d) == "Anlieger frei"                        # „bei Nässe“ nicht doppelt
+    d = deute(lies("auf 2 km 800 m"), "Gefahrenstelle")
+    assert _anzeige(STRECKE, d) == "auf 2 km" and _anzeige(ENTFERNUNG, d) == "in 800 m"
+    assert deute(lies("Schneeketten"))["bedingungen"] == []               # kein „bei Schnee“
+    assert deute(lies("7,5 t Mo-Fr"), "VerbotFuerKraftfahrzeuge")["nur_fuer"] == []   # Gewicht vom Hauptschild
+    assert deute(lies("Anlieger frei 7,5 t"))["nur_fuer"] == ["Fahrzeuge über 7,5 t"]

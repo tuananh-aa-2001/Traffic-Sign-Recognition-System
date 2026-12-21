@@ -214,8 +214,10 @@ def review(args, keys=None):
                     return
                 if k in (13, 32):
                     status = "ok" if state["klassen"] == item["vorschlag"] and not state["haupt_falsch"] else "korrigiert"
-                    if prev and status == "ok":
-                        status = prev["status"]        # beim Nachprüfen unverändert lassen
+                    # beim Nachprüfen unverändert lassen; ein vorher verworfener Ausschnitt, der jetzt
+                    # bestätigt wird, gilt dagegen wieder (ok/korrigiert)
+                    if prev and status == "ok" and prev["status"] in ("ok", "korrigiert"):
+                        status = prev["status"]
                     break
                 if ch == "x":
                     status = "verworfen"

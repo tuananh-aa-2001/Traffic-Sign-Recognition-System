@@ -55,6 +55,7 @@ _WORT = re.compile(r"[A-Za-zÄÖÜäöüß]{5,}")
 _O_ALS_NULL = re.compile(r"(?<=\d)[Oo]+")      # OCR liest 800 oft als „8OO“
 _STOERZEICHEN = re.compile(r"[\[\]{}()|<>_*~„“\"']")   # Lesefehler am Schildrand
 MAX_KANTE = 1200    # größere Ausschnitte werden vor der Texterkennung verkleinert (Rechenzeit)
+_EINZELBUCHSTABE = re.compile(r"(?<!\S)(?<!\d )[A-Za-zÄÖÜäöüß](?!\S)")   # „P“, aber nicht „800 m“, „7,5 t“
 _ZAHL = re.compile(r"(?<![\d.,])(\d{1,3}\.\d{3}|\d{2,4})(?![\d.,])")      # 800, 1.000
 MIN_ENTFERNUNG_M = 10              # kleinere Metermaße sind Höhen/Breiten (oft vom Hauptschild), keine Entfernung
 
@@ -135,11 +136,15 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
     if zeiten:
         d["bedingungen"].append("Zeit: " + " ".join(re.sub(r"\s+", " ", z).strip() for z in zeiten))
         d["klassen"].append(ZEIT)
+    # einzelne Buchstaben wie das „P“ des Parkschilds sind Schrift des Hauptschilds; vor den Wort-Regeln
+    # entfernen, sonst landen sie in „P Anlieger frei“ (nach den Zeiten, wegen „7 h“)
+    rest = _EINZELBUCHSTABE.sub(" ", rest)
     for wort, bedingung in _WETTER.items():
-        if wort in rest.lower():
+        muster = re.compile(rf"\b(?:bei\s+)?{wort}\b", re.I)     # ganzes Wort: „Schneeketten“ ist kein Schnee
+        if muster.search(rest):
             d["bedingungen"].append(bedingung)
             d["klassen"].append(NAESSE if wort == "nässe" else TEXT)
-            rest = re.sub(wort, " ", rest, flags=re.I)
+            rest = muster.sub(" ", rest)
     for muster, bedingung in _PARKEN:
         if muster.search(rest):
             d["bedingungen"].append(bedingung)
@@ -160,8 +165,9 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
         rest = rest[:m.start()]
     if d["ausgenommen"] or d["nur_fuer"]:
         d["klassen"].append(TEXT)
-    # Gewichte stehen oft schon auf dem Hauptschild (3,5 t): zählen nur zusammen mit anderem Zusatz-Text
-    if gewicht and d["klassen"]:
+    # Gewichte stehen oft schon auf dem Hauptschild (3,5 t): zählen nur zusammen mit „frei“/„nur“-Text,
+    # nicht schon neben einer Zeitangabe
+    if gewicht and (d["ausgenommen"] or d["nur_fuer"]):
         d["nur_fuer"] += gewicht
     for m in list(_STRECKE.finditer(rest)):
         d["hinweise"].append(f"auf {m.group(1)}")
@@ -183,8 +189,7 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
             d["hinweise"].append(f"in {int(_meter(m.group(1)))} m (Einheit nicht gelesen)")
             d["klassen"].append(ENTFERNUNG)
             rest = rest[:m.start()] + " " + rest[m.end():]
-    # einzelne Buchstaben wie das „P“ des Parkschilds sind Schrift des Hauptschilds, kein Zusatz-Text
-    rest = re.sub(r"(?<!\S)[A-Za-zÄÖÜäöüß](?!\S)", " ", rest)
+    rest = _EINZELBUCHSTABE.sub(" ", rest)
     worte = [w for w in _WORT.findall(rest) if w.lower() not in HAUPTSCHILD_WOERTER]
     if worte:
         d["hinweise"].append(f"Text: „{_gross(rest)}“")
@@ -198,10 +203,15 @@ def _anzeige(klasse: str, d: dict) -> str:
     """Kurze Beschriftung für eine aus dem Text gewonnene Klasse, z. B. „nur mit Parkschein“ statt „Text (…)“."""
     if klasse == ZEIT:
         return next((b[len("Zeit: "):] for b in d["bedingungen"] if b.startswith("Zeit: ")), klasse)
-    if klasse in (ENTFERNUNG, STRECKE):
-        return next((h for h in d["hinweise"] if not h.startswith("Text:")), klasse)
+    if klasse == NAESSE:
+        return "bei Nässe"
+    if klasse == STRECKE:
+        return next((h for h in d["hinweise"] if h.startswith("auf ")), klasse)
+    if klasse == ENTFERNUNG:
+        return next((h for h in d["hinweise"] if h.startswith(("in ", "Halt in "))), klasse)
+    eigene = {"bei Nässe"} if NAESSE in d["klassen"] else set()   # hat einen eigenen Chip
     teile = ([f"{a} frei" for a in d["ausgenommen"]] + [f"nur {n}" for n in d["nur_fuer"]]
-             + [b for b in d["bedingungen"] if not b.startswith("Zeit: ")])
+             + [b for b in d["bedingungen"] if not b.startswith("Zeit: ") and b not in eigene])
     if teile:
         return ", ".join(teile)
     return next((h[len("Text: "):] for h in d["hinweise"] if h.startswith("Text: ")), klasse)
