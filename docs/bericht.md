@@ -299,6 +299,18 @@ Synthetische Bilder **ersetzen** echte nicht: Ohne echte Bilder mit Zusatzzeiche
 
 Danach wurde der Generator verbessert (v2): Entfernungs- und Längenschilder tragen wechselnde Zahlen in einer DIN-ähnlichen Schrift, die blassen Synset-Hauptschilder werden kräftiger gefärbt, und die Bilder sind fast so scharf wie echte Ausschnitte (Median der Laplace-Varianz 70 → 311, echt 418). „Nur synthetisch“ mit v2 (letzte Spalte) gewinnt 2 Punkte beim exakten Treffer und 4 bei der Zielgruppe, vor allem bei „Krafträder“ (F1 0,11 → 0,32), „Pfeile beidseitig“ (0,31 → 0,53) und „Schwerbehinderte“ (0,00 → 0,44). Zahlen bleiben schwach („Länge einer Strecke“ 0,12, „Entfernung“ 0,23), „Pfeil rechts“ unverändert bei 0,05, „PKW frei“ fällt von 0,49 auf 0,28. Der Abstand zu echten Bildern bleibt also groß; das Ergebnis „ergänzen statt ersetzen“ ändert sich nicht.
 
+Zuletzt sollte der Generator die Schwäche bei mehreren Zusatzschildern (Abschnitt 5.5) angehen. In v3 hängt bei 15 % der Bilder eine zweite Platte unter oder über der ersten. Die Paare stammen je zur Hälfte aus echten Trainingskombinationen und aus typischen Begleitern (Pfeil, Entfernung, Länge, Zeitangabe, Text). Gemessen wurde „echt + synthetisch“ mit v3 gegen die bisherige Variante, auf denselben 507 Ausschnitten mit 21 Doppelschildern:
+
+| | nur echt | echt + synthetisch | echt + synthetisch, v3 (gestapelt) |
+|---|---|---|---|
+| Doppelschild exakt (n = 21) | 17,5 ± 5,5 % | 25,4 ± 5,5 % | 27,0 ± 2,7 % |
+| Einzelzeichen darin erkannt | 35,7 ± 4,8 % | 43,7 ± 1,4 % | 45,2 ± 2,4 % |
+| Zusatzzeichen exakt | 84,0 ± 1,7 % | 84,4 ± 0,2 % | 84,2 ± 1,1 % |
+| Zusatzzeichen Makro-F1 | 0,57 ± 0,03 | 0,61 ± 0,01 | 0,60 ± 0,02 |
+| Zielgruppe richtig (n = 138) | 77,5 ± 3,3 % | 81,4 ± 2,1 % | 80,4 ± 0,7 % |
+
+Synthetische Bilder überhaupt heben die Doppelschilder deutlich (17,5 → 25,4 %); das Stapeln bringt darüber hinaus 1,6 Punkte, im Mittel ein Drittel Schild je Seed und damit innerhalb der Streuung. Die übrigen Werte liegen ebenfalls innerhalb der Streuung. Das Endmodell bleibt deshalb ohne gestapelte Bilder. Mehr Realismus im Generator lohnt sich hier nicht mehr; für Doppelschilder fehlen echte Beispiele.
+
 ---
 
 ## 6 Demonstrator
@@ -326,7 +338,7 @@ Die Vorhersagelogik (`src/demo/vorhersage.py`) ist von der Oberfläche getrennt 
 - **Ungeprüfte Trainingslabels:** Im Training stammen die meisten Zusatzzeichen-Labels ungeprüft von Mapillary. Fehler darin begrenzen, was das Modell lernen kann; der Test ist dagegen vollständig geprüft.
 - **Hauptschild-Labels im Test:** 138 Hauptschild-Labels im Test hat ein KI-Assistent ergänzt, nicht ein Mensch. Fehler darin würden die Hauptschild-Genauigkeit verfälschen; eine Stichprobe von Hand steht noch aus.
 - **Region:** Getestet wurde nur in Nordrhein-Westfalen. Schilder anderer Bundesländer sind in Training und Validierung enthalten, ein Test dort fehlt.
-- **Mehrere Zusatzschilder:** Gestapelte Zusatzschilder erkennt das Modell fast nie vollständig (1 von 19 Testbildern exakt), weil sie im Training selten sind (Abschnitt 5.5).
+- **Mehrere Zusatzschilder:** Gestapelte Zusatzschilder erkennt das Modell fast nie vollständig (1 von 19 Testbildern exakt), weil sie im Training selten sind (Abschnitt 5.5). Synthetisch gestapelte Zusatzschilder haben daran nichts Messbares geändert (Abschnitt 5.7).
 - **Ausschnitte statt ganzer Fotos:** Das Modell erwartet einen Ausschnitt des Schildmasts. Im Demonstrator wählt der Mensch diesen Ausschnitt; eine Detektion im ganzen Foto ist nicht Teil des Projekts.
 - **Regeltabelle:** Die Tabelle nach StVO deckt die 26 Klassen ab; seltene Sonderfälle (Kombinationen mehrerer Einschränkungen, Text-Zusatzzeichen) fallen unter „andere“ oder „Text“ und werden als unklar markiert.
 - **Synthetische Daten:** E1 zeigt, dass Synset für das Hauptschild weitgehend reicht. Für das Zusatzzeichen reicht Synset nicht, weil das Zusatzschild abgeschnitten ist. Eigene synthetische Zusatzbilder ergänzen echte Fotos, ersetzen sie aber nicht (Abschnitt 5.7). Für „Gefahrgut“ gibt es keine echten Fotos; ob das Netz es allein aus synthetischen Bildern lernt, lässt sich nicht messen.
