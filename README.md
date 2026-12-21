@@ -12,7 +12,7 @@ Ein Verkehrszeichen gilt oft nur zusammen mit seinem Zusatzzeichen: „Überholv
 
 ---
 
-## Stand (18.12.2026)
+## Stand (21.12.2026)
 
 Ausführlich im Projektbericht [`docs/bericht.md`](docs/bericht.md).
 
@@ -24,9 +24,11 @@ Ausführlich im Projektbericht [`docs/bericht.md`](docs/bericht.md).
 | Synthetische Zusatzbilder | 18.600 Bilder für 26 Zusatzzeichen aus amtlichen Vorlagen; als Ergänzung leicht besser und stabiler, als Ersatz für echte Fotos deutlich schlechter (3 Varianten × 3 Seeds) |
 | E1 (Synset gegen GTSRB) | fertig: Synset-Modell verliert auf GTSRB 6,5 Pp., GTSRB-Modell auf Synset 13 Pp. |
 | E4 Lernkurve | fertig (3 Seeds): ab etwa 100 echten Bildern je Zusatzzeichen ist die Kurve flach, Zielgruppe richtig rund 94 % |
-| Demonstrator | Web-App (FastAPI + eigene Oberfläche) mit Regel, Zielgruppe und Grad-CAM, [Abschnitt 8](#8-demonstrator) |
+| Demonstrator | Web-App (FastAPI + eigene Oberfläche): zuerst die Antwort „für wen gilt die Regel“, dann Erkennung und Grad-CAM, Vergleich mit dem Testlabel, [Abschnitt 8](#8-demonstrator) |
+| YOLO-Detektor (Prototyp) | YOLOv8n findet 97,7 % der 650 geprüften Testmasten im ganzen Foto; mit Modell A dahinter Zielgruppe 87,3 % (Hand-Rahmen 93,4 %) |
+| Texterkennung (Prototyp) | EasyOCR liest Zusatzschilder mit Schrift und zerlegt den Text in Ausnahmen, Bedingungen und Hinweise; Zusatzzeichen exakt 85,8 → 86,5 %, Schrift-Schilder 16 statt 12 von 38 |
 | Weitere Läufe | Oversampling seltener Klassen und gestapelter Zusatzschilder allein (`multitask_selten5`): schlechter (Zielgruppe 91,4 %); vorheriges Modell A `multitask_selten`: Zielgruppe 94,5 %, Makro-F1 0,64 |
-| Präsentationen | Zwischenpräsentation 15.12.2026 (`praesentationen/02_…`), Entwurf Abschlusspräsentation (`praesentationen/03_…`) |
+| Präsentationen | Zwischenpräsentation 15.12.2026 (`praesentationen/02_…`), Abschlusspräsentation 19.01.2027 mit 13 Folien (`praesentationen/03_…`, Ablauf in `praesentationen/abschluss_ablauf.md`) |
 
 ---
 
@@ -82,7 +84,7 @@ $$L = \lambda_1 L_\text{haupt} + \lambda_2\, m_\text{da} L_\text{da} + \lambda_3
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m pytest -q tests          # 25 Tests
+python -m pytest -q tests          # 39 Tests
 ```
 
 Alle Befehle mit dem Python aus `venv` ausführen; dem System-Python fehlen OpenCV und TensorBoard.
@@ -161,7 +163,15 @@ Trainiert A je Stufe neu mit höchstens 0 / 25 / 50 / 100 / 150 / allen echten T
 .\venv\Scripts\python scripts/demo/webapp.py --modell models/multitask_selten/modell.pth --port 8000   # vorheriges Modell
 ```
 
-Web-App mit FastAPI-Backend (`src/demo/webapp.py`) und eigener Oberfläche (`src/demo/web/`), läuft lokal auf der CPU und ohne Internet: Foto laden oder hineinziehen, den Schildmast mit der Maus umrahmen, „Erkennen“. Der Browser schneidet den Rahmen aus und schickt nur den Ausschnitt an `POST /api/erkennen`. Ausgabe: die drei wahrscheinlichsten Hauptschilder, Zusatzschild ja/nein, Zusatzzeichen ab 50 %, die Regel nach der StVO-Tabelle (gilt für / ausgenommen / nicht betroffen) und eine Grad-CAM-Heatmap. Bei unsicheren Ergebnissen erscheint ein Hinweis. Unten Beispiele aus dem echten Testsatz (Aachen, Eifel, Köln), je eins pro Zusatzzeichen, als ganze Straßenfotos mit markiertem Mast: Ein Klick lädt das Foto, wählt den geprüften Mast als Rahmen vor und erkennt ihn; das Label steht daneben, solange dieser Rahmen gewählt ist. Das Modell selbst sieht nur den Ausschnitt, nicht das ganze Foto. Optional findet ein YOLO-Detektor (eine Klasse „schildmast“) die Masten im ganzen Foto: Liegen die Gewichte unter `models/yolo_mast.pt` (oder `--detektor PFAD`) und ist `ultralytics` installiert, erscheint der Knopf „Schilder automatisch finden“ (`POST /api/finden`); ein Klick auf einen gefundenen Rahmen startet die Erkennung wie ein Hand-Rahmen. Ohne Gewichte oder ohne `ultralytics` läuft die Web-App wie bisher. Ist `easyocr` installiert, liest eine zweite Stufe (`src/demo/ocr.py`) Zusatzschilder mit Schrift, wenn Modell A bei der Art unsicher ist, und zerlegt den ganzen Text in Ausnahmen („Lieferverkehr frei“), Bedingungen („Mo–Fr 7–19 h“) und Hinweise; Zusatzzeichen exakt auf dem Test 85,8 → 86,5 %. Abschalten mit `--ohne-ocr`. Der Detektor (YOLOv8n, Colab-Abschnitt 15) findet 97,7 % der 650 von Hand geprüften Testmasten; mit Modell A dahinter sind 79,4 % der Zusatzzeichen exakt und 87,3 % der Zielgruppen richtig (Hand-Rahmen: 85,5 % und 93,4 %; Details in Bericht 5.8). Logik in `src/demo/vorhersage.py`, Tests in `tests/test_demo.py` und `tests/test_webapp.py`. Die ältere Gradio-Fassung `scripts/demo/app.py` läuft weiterhin.
+Web-App mit FastAPI-Backend (`src/demo/webapp.py`) und eigener Oberfläche (`src/demo/web/`), läuft lokal auf der CPU und ohne Internet.
+
+- **Bedienen:** Foto laden oder hineinziehen, den Schildmast mit der Maus umrahmen, „Erkennen“. Der Browser schneidet den Rahmen aus und schickt nur den Ausschnitt an `POST /api/erkennen`; das Modell sieht nie das ganze Foto. Eine Statuszeile unter dem Foto sagt, was als Nächstes zu tun ist; „Rahmen löschen“ entfernt die Auswahl.
+- **Ergebnis:** oben die Antwort „Für wen gilt die Regel?“ nach der StVO-Tabelle (gilt für, ausgenommen, nicht betroffen, Bedingungen, Hinweise), darunter Hauptschild, Zusatzzeichen ab 50 % und eine Grad-CAM-Karte, in den Details die drei wahrscheinlichsten Hauptschilder und knappe Kandidaten. Bei unsicheren Ergebnissen erscheint ein Hinweis.
+- **Beispiele:** je eins pro Zusatzzeichen aus dem echten Testsatz (Aachen, Eifel, Köln) als ganzes Straßenfoto mit markiertem Mast. Ein Klick wählt den geprüften Mast vor, erkennt ihn und zeigt, ob das Ergebnis mit dem Testlabel übereinstimmt.
+- **„Schilder finden“ (optional):** Liegen YOLO-Gewichte unter `models/yolo_mast.pt` (oder `--detektor PFAD`) und ist `ultralytics` installiert, findet ein Detektor (YOLOv8n, eine Klasse „schildmast“, Colab-Abschnitt 15) die Masten im ganzen Foto (`POST /api/finden`); ein Klick auf einen gelben Rahmen erkennt ihn. Er findet 97,7 % der 650 geprüften Testmasten; mit Modell A dahinter sind 79,4 % der Zusatzzeichen exakt und 87,3 % der Zielgruppen richtig (Hand-Rahmen: 85,5 % und 93,4 %; Bericht 5.8).
+- **Texterkennung (optional):** Ist `easyocr` installiert und Modell A bei der Art eines Zusatzschilds unsicher, liest `src/demo/ocr.py` den Ausschnitt und zerlegt den ganzen Text in Ausnahmen („Lieferverkehr frei“), Bedingungen („Mo–Fr 7–19 h“, „mit Parkschein“) und Hinweise („Halt in 80 m“). So gewonnene Zeichen tragen den Vermerk „gelesen“ statt einer Prozentzahl. Ohne Rahmen (ganzes Foto) läuft keine Texterkennung. Zusatzzeichen exakt auf dem Test 85,8 → 86,5 %; abschalten mit `--ohne-ocr`.
+
+Ohne YOLO-Gewichte, `ultralytics` oder `easyocr` läuft die Web-App ohne die jeweilige Funktion. Logik in `src/demo/vorhersage.py` und `src/demo/ocr.py`, Tests in `tests/test_demo.py` und `tests/test_webapp.py`. Die ältere Gradio-Fassung `scripts/demo/app.py` läuft weiterhin.
 
 ---
 
@@ -242,13 +252,19 @@ Stufen 0 und „alle“ je ein Lauf.
 │   │   ├── hauptschild_nachlabeln.py  Hauptschild für Ausschnitte ohne Mapillary-Hauptschild
 │   │   ├── hauptschild_auto.py   dasselbe automatisch mit Modell A (Schwelle geeicht)
 │   │   ├── prepare_synset.py     Synset Signset Germany vorbereiten
-│   │   └── pack_colab_data.py    echte Daten für Colab verpacken
+│   │   ├── synset_auswahl.py     Synset-Hauptschilder für die synthetischen Zusatzbilder auswählen
+│   │   ├── synthetische_zusatzbilder.py  synthetische Zusatzbilder aus amtlichen Vorlagen
+│   │   ├── mapillary_erkennungen_nachladen.py  Mapillary-Schilderkennungen je Foto (für den Detektor)
+│   │   ├── yolo_daten.py         YOLO-Datensatz „schildmast“ aus Ausschnitten und Mapillary-Erkennungen
+│   │   └── pack_colab_data.py    echte, synthetische und YOLO-Daten für Colab verpacken
 │   ├── training/
 │   │   ├── train_multitask.py    Modell A trainieren und auswerten
 │   │   └── train_gtsrb.py        GTSRB-Baseline: Training
 │   ├── auswertung/
 │   │   ├── experiment_e1.py      E1: Synset gegen GTSRB beim Hauptschild
 │   │   ├── experiment_e4.py      E4: Lernkurve über die Zahl echter Bilder
+│   │   ├── detektor_ende_zu_ende.py  YOLO-Detektor + Modell A auf den ganzen Testfotos
+│   │   ├── ocr_auswertung.py     Texterkennung auf den Testausschnitten (mit/ohne OCR)
 │   │   ├── evaluate_gtsrb.py     GTSRB-Baseline: Auswertung
 │   │   ├── export_onnx_gtsrb.py  GTSRB-Baseline: ONNX-Export
 │   │   ├── demo_video.py         Live-Demo der GTSRB-Baseline (Video/Webcam)
@@ -276,9 +292,11 @@ Stufen 0 und „alle“ je ein Lauf.
 │   ├── training/              Trainer und Metriken der Baseline; zusatz_metriken.py für Zusatzzeichen und Zielgruppe
 │   ├── demo/
 │   │   ├── vorhersage.py      Vorhersage, Regel und Grad-CAM für den Demonstrator
+│   │   ├── ocr.py             Texterkennung für Zusatzschilder mit Schrift und Deutung des Texts
 │   │   ├── webapp.py          FastAPI-Backend der Web-App
 │   │   └── web/               Oberfläche (HTML, CSS, JS; offline)
 │   └── utils/
+│       ├── rahmen.py          Rahmen-Hilfen (IoU, Zuordnung) für die Detektor-Auswertung
 │       └── zielgruppen.py     Zielgruppen-Tabelle nach StVO, Regel als Text
 ├── tests/                     Unit-Tests (Metriken, Zielgruppen, Demonstrator, Web-App)
 ├── notebooks/
