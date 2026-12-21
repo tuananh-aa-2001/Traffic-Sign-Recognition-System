@@ -10,6 +10,7 @@ die Bestandteile einer Regel, nach den Mustern der amtlichen Zusatzzeichen (VzKa
   Uhrzeit, Wochentag, „werktags“, „Sonn- und Feiertage“                   -> Bedingung mit dem gelesenen Wortlaut
   Nässe, Schnee, Glätte, Nebel                                            -> Bedingung
   „auf 2 km“ / „80 m“                                                     -> Hinweis (Strecke / Entfernung)
+  Zahl ab 50 ohne Einheit unter einem Gefahrzeichen („800“)              -> Hinweis „in 800 m“ (Entfernung)
   alles Übrige mit Wörtern                                                -> Hinweis mit dem vollständigen Text
 
 Unbekannter Text geht also nicht verloren. deute() und ergaenze() sind ohne EasyOCR testbar; TextLeser lädt EasyOCR
@@ -19,6 +20,8 @@ erst beim Erzeugen. Ausschnitte unter etwa 90 px Höhe bringen meist nichts Lesb
 import re
 
 import numpy as np
+
+from src.utils.zielgruppen import ist_gefahrzeichen
 
 TEXT, ZEIT, ENTFERNUNG, STRECKE, NAESSE = ("Text (Anlieger frei u. a.)", "Zeitangabe", "Entfernung",
                                           "Länge einer Strecke", "Bei Nässe")
@@ -43,6 +46,8 @@ _NUR = re.compile(r"\bnur\s+(.+)", re.I)
 _PARKAUSWEIS = re.compile(r"((?:bewohner|anwohner)\w*\s+)?mit\s+parkausweis(?:\s+nr\.?)?\s*\w*", re.I)
 _WORT = re.compile(r"[A-Za-zÄÖÜäöüß]{5,}")
 _O_ALS_NULL = re.compile(r"(?<=\d)[Oo]")       # OCR liest 80 oft als „8O“
+_STOERZEICHEN = re.compile(r"[\[\]{}()|<>_*~„“\"']")   # Lesefehler am Schildrand
+_ZAHL = re.compile(r"\b(\d{2,4})\b")
 
 
 class TextLeser:
@@ -76,7 +81,8 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
     """stuecke: [(Text, Sicherheit)] von TextLeser.lies -> Bestandteile der Regel und Zusatz-Klassen.
 
     Rückgabe: text, klassen, nur_fuer, ausgenommen, bedingungen, hinweise (Listen von Strings)."""
-    text = " ".join(s for s, c in stuecke if c >= MIN_SICHER)
+    text = " ".join(_STOERZEICHEN.sub(" ", s).strip() for s, c in stuecke if c >= MIN_SICHER)
+    text = re.sub(r"\s+", " ", text).strip()
     d = {"text": text, "klassen": [], "nur_fuer": [], "ausgenommen": [], "bedingungen": [], "hinweise": []}
     if not text:
         return d
@@ -125,6 +131,14 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
         d["hinweise"].append(f"{'Halt ' if halt else ''}in {m.group(1)}")
         d["klassen"].append(ENTFERNUNG)
     rest = _LAENGE.sub(" ", rest)
+    # Unter einem Gefahrzeichen ist eine Zahl auf dem Zusatzschild praktisch immer eine Entfernung (1004-30),
+    # auch wenn die Einheit nicht gelesen wurde: „800“ -> „in 800 m“
+    if hauptschild and ist_gefahrzeichen(hauptschild) and not {ENTFERNUNG, STRECKE} & set(d["klassen"]):
+        zahlen = [z for z in _ZAHL.findall(rest) if int(z) >= 50]
+        if zahlen:
+            d["hinweise"].append(f"in {zahlen[0]} m (Einheit nicht gelesen)")
+            d["klassen"].append(ENTFERNUNG)
+            rest = _ZAHL.sub(" ", rest)
     worte = [w for w in _WORT.findall(rest) if w.lower() not in HAUPTSCHILD_WOERTER]
     if worte:
         d["hinweise"].append(f"Text: „{_gross(rest)}“")

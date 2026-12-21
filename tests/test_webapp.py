@@ -143,6 +143,8 @@ def test_deute_zerlegt_den_ganzen_text():
     assert deute(lies("Bewohner mit Parkausweis Nr. 12 frei"))["ausgenommen"] == ["Bewohner mit Parkausweis Nr. 12"]
     assert deute(lies("Vorsicht", "Schulkinder"))["hinweise"] == ["Text: „Vorsicht Schulkinder“"]
     assert deute(lies("frei"))["klassen"] == []                    # „frei“ allein: Sinnbild-Schild
+    assert deute(lies("[800"), "Arbeitsstelle")["hinweise"] == ["in 800 m (Einheit nicht gelesen)"]
+    assert deute(lies("[800"), "Halteverbot")["klassen"] == []       # ohne Gefahrzeichen keine Entfernung
     assert deute([("Vorsicht", 0.2)])["text"] == ""                # zu unsicher gelesen
 
 
