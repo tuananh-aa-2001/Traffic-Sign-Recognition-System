@@ -86,26 +86,36 @@ for sh in titel.shapes:
         ersetze(sh, "Einstiegspräsentation", "Abschlusspräsentation")
         ersetze(sh, "24.11.2026", DATUM)
 titel.notes_slide.notes_text_frame.text = (
-    "Ich zeige, wie ein Netz Hauptschild und Zusatzzeichen gemeinsam erkennt und daraus ableitet, für wen die Regel "
-    "gilt. Erst Problem und Forschungsfrage, dann Daten und Modell, dann die Ergebnisse mit der Antwort auf die "
-    "Forschungsfrage, zum Schluss der Demonstrator live.")
+    "Frage und Ansatz kennen Sie aus der Zwischenpräsentation; ich fasse sie in einer Folie zusammen und zeige dann "
+    "nur, was seitdem dazugekommen ist: geprüfte Labels und nachgeladene seltene Klassen, synthetische "
+    "Zusatzbilder, das Endmodell, einen Detektor für ganze Fotos und zum Schluss den Demonstrator live.")
 for sh in dank.shapes:
     if sh.has_text_frame and "Einstiegspräsentation" in sh.text_frame.text:
         ersetze(sh, "Einstiegspräsentation", "Abschlusspräsentation")
         sh.width = Emu(6000000)
 # Einstieg zitiert He, Lin, Selvaraju als [3]-[5]; in dieser Präsentation [6]-[8]
 nummern_umschreiben([problem, frage, ansatz], {3: 6, 4: 7, 5: 8})
-ansatz.shapes.title.text = "Modell A: ein Netz, drei Köpfe"
+ansatz.shapes.title.text = "Stand 15.12.: ab etwa 100 echten Bildern"
 ansatz.notes_slide.notes_text_frame.text = (
-    "Modell A ist ein einziges Netz: Ein ResNet-18, vortrainiert auf ImageNet, sieht den Ausschnitt mit Haupt- und "
+    "Kurz zur Erinnerung. Die Forschungsfrage: Ab wie vielen echten Bildern je Zusatzzeichen erkennt ein "
+    "Multi-Task-Modell die Zusatzzeichen so gut, dass sich die betroffene Zielgruppe ableiten lässt? Die Antwort aus "
+    "der Zwischenpräsentation gilt weiter: ab etwa 100 Bildern, mit 50 schon 92 Prozent. Modell A ist ein einziges Netz: Ein ResNet-18, vortrainiert auf ImageNet, sieht den Ausschnitt mit Haupt- und "
     "Zusatzschild in 128 mal 128 Pixeln. Daran hängen drei Köpfe: das Hauptschild, ob ein Zusatzschild da ist, und "
     "welche Zusatzzeichen, als Multi-Label mit Sigmoid. Der Verlust ist maskiert: Jeder Kopf lernt nur aus Bildern, "
     "die sein Label haben. Synset kennt das Hauptschild, aber nicht das Zusatzzeichen; echte Fotos und eigene "
     "synthetische Zusatzbilder kennen das Zusatzzeichen. Die Zielgruppe rechnet kein Netz aus, sondern eine Tabelle "
     "nach StVO.")
+weg = []
 for sh in ansatz.shapes:
     if sh.has_text_frame:
         ersetze(sh, "lernt aus: echte Fotos", "lernt aus: echte + synthetische")
+        if sh.text_frame.text.startswith("Maskierter Verlust"):
+            weg.append(sh)
+for sh in weg:   # Form bleibt (Animation verweist darauf), nur ohne Text
+    for para in list(sh.text_frame.paragraphs)[1:]:
+        para._p.getparent().remove(para._p)
+    for run in sh.text_frame.paragraphs[0].runs:
+        run.text = ""
 setze_text(quellen.placeholders[1], QUELLEN, 10)
 
 # ---------------------------------------------------------------- Verwandte Arbeiten
@@ -151,22 +161,20 @@ f.quelle(s, "Unten: echte Test-Ausschnitte. Validierung in sechs anderen Städte
 daten = s
 
 # ---------------------------------------------------------------- Labels
-s = f.neue_folie("Labels prüfen und seltene Klassen nachladen",
+s = f.neue_folie("Jeder Testausschnitt von Hand geprüft",
     "Die Labels von Mapillary reichen nicht. Alle 651 Testausschnitte habe ich von Hand geprüft und 14 korrigiert. "
     "Bei 592 Ausschnitten kannte Mapillary das Hauptschild nicht, die sind KI-gestützt nachgelabelt: 558 hat der "
     "KI-Assistent Claude auf Kontaktbögen bestimmt, die letzten 34 hat Modell A vorgeschlagen. Sechs Zusatzzeichen hatten kaum echte Bilder. Dafür habe "
     "ich gezielt nach Fotos gesucht und rund 600 neue Ausschnitte erzeugt. Bei Nässe hat jetzt 77 Bilder statt "
     "keinem. Text und Zeitangabe sind in Deutschland auf Mapillary selten markiert; da kamen nur drei bis fünf zusammen.")
-t = f.text(s, L, 1450000, 5200000, 4300000,
-           ["Alle 651 Testausschnitte von Hand geprüft, 14 korrigiert.",
-            "592 fehlende Hauptschilder gelabelt, 558 vom KI-Assistenten Claude, 34 von Modell A: 620 statt 490 Testbilder mit Label.",
-            "Für sechs seltene Zusatzzeichen gezielt rund 600 Ausschnitte nachgeladen und geprüft."], 18)
-tab = f.tabelle(s, [("Zusatzzeichen", "echte Bilder vorher", "nachher"),
+b = f.bild(s, f"{BILDER}/pruefwerkzeug.png", L, 1400000, w=6400000)
+tab = f.tabelle(s, [("Echte Bilder", "vorher", "nachher"),
                     ("Bei Nässe", "0", "77"), ("Straßenbahn", "5", "32"), ("Umweltzone frei", "7", "31"),
-                    ("Abschleppen", "0", "23"), ("Text (Anlieger frei)", "0", "5"), ("Zeitangabe", "0", "3")],
-                L + 5600000, 1450000, B - 5600000, 3500000, [2300000, 1600000, B - 5600000 - 3900000], 16)
-f.anim.append((s, [[(t, 0, 0)], [(t, 1, 1)], [(t, 2, 2), tab]]))
-f.quelle(s, "Echte Bilder: Ausschnitte außerhalb des Tests (Training und Validierung). Quelle: [2] Mapillary")
+                    ("Abschleppen", "0", "23"), ("Text", "0", "5"), ("Zeitangabe", "0", "3")],
+                L + 6700000, 1400000, B - 6700000, 3200000, [1900000, 950000, B - 6700000 - 2850000], 16)
+f.anim.append((s, [[b], [tab]]))
+f.quelle(s, "Eigenes Prüfwerkzeug: eine Taste je Zusatzzeichen. 651 Testausschnitte geprüft, 14 korrigiert; "
+            "rund 600 Ausschnitte für seltene Klassen nachgeladen. Fotos: [2] Mapillary, CC BY-SA 4.0")
 labels = s
 
 # ---------------------------------------------------------------- Training
@@ -191,7 +199,7 @@ f.quelle(s, "Quellen: [6] K. He et al., IEEE CVPR 2016 · [7] T.-Y. Lin et al., 
 training = s
 
 # ---------------------------------------------------------------- Ergebnis
-s = f.neue_folie("Ergebnis Modell A auf echten Testfotos",
+s = f.neue_folie("93 % der Zielgruppen richtig",
     f"Modell A, bestes Modell aus Epoche {A['epoche']} von 15, gemessen nur auf den echten Testfotos aus Aachen, "
     "der Eifel und Köln. Das Hauptschild erkennt es fast immer, obwohl es dafür nur synthetische Bilder gesehen hat. "
     "Ob ein Zusatzschild da ist, ebenfalls. Bei 86 Prozent der Bilder stimmen alle Zusatzzeichen exakt, und bei "
@@ -199,18 +207,15 @@ s = f.neue_folie("Ergebnis Modell A auf echten Testfotos",
     "mit 0,91 hoch, Makro-F1 mit 0,70 niedriger: Das liegt an den seltenen Klassen, dazu gleich mehr. Gegenüber dem "
     "vorherigen Modell ohne synthetische Zusatzbilder steigt Makro-F1 von 0,64 auf 0,70; die Zielgruppe liegt mit "
     "93,4 statt 94,5 Prozent im Bereich der Streuung eines einzelnen Laufs.")
-w = (B - 3 * 200000) // 4
-gruppen = []
-for k, (wert, label) in enumerate([(A["haupt"], "Hauptschild richtig (619 Bilder mit Label)"),
-                                   (A["da"], "Zusatzschild vorhanden richtig (650)"),
-                                   (A["exakt"], "alle Zusatzzeichen exakt (650)"),
-                                   (A["zielgruppe"], "Zielgruppe richtig (560 Schilder)")]):
-    gruppen.append(f.zahl(s, L + k * (w + 200000), 1500000, w, wert, label, h=2300000))
-t = f.text(s, L, 4300000, B, 1200000,
-           [f"Zusatzzeichen: Micro-F1 {A['micro']}, Makro-F1 {A['makro']}.",
-            "Vorheriges Modell ohne synthetische Zusatzbilder: Makro-F1 0,64."], 20)
-f.anim.append((s, gruppen + [[t]]))
-f.quelle(s, "Zielgruppe gezählt bei Schildern, deren Zusatzzeichen sie ändert. Quelle: [2] Mapillary")
+h = 3100000
+b1 = f.bild(s, f"{BILDER}/beispiel_richtig.png", L, 1400000, h=h)
+b2 = f.bild(s, f"{BILDER}/beispiel_falsch.png", L + B - int(h * 1147 / 640), 1400000, h=h)
+t = f.text(s, L, 4750000, B, 900000,
+           [f"Hauptschild {A['haupt']} · Zusatzschild {A['da']} · Zusatzzeichen exakt {A['exakt']} · "
+            f"Zielgruppe {A['zielgruppe']}"], 20)
+f.anim.append((s, [[t], [b1], [b2]]))
+f.quelle(s, f"Modell A, Epoche {A['epoche']}, 650 echte Testausschnitte aus Aachen, Eifel und Köln; Zielgruppe "
+            "bei 560 Schildern, deren Zusatzzeichen sie ändert. Fotos: [2] Mapillary, CC BY-SA 4.0")
 ergebnis = s
 
 # ---------------------------------------------------------------- Beispiele
@@ -296,7 +301,7 @@ f.quelle(s, "Mit Pfeil-Oversampling wie Modell A, 8 Epochen. Fehlerbalken: Std. 
 e4 = s
 
 # ---------------------------------------------------------------- Analyse je Klasse
-s = f.neue_folie("Warum Makro-F1 nur 0,70 ist",
+s = f.neue_folie("Seltene Klassen drücken Makro-F1",
     "Die Aufschlüsselung je Klasse zeigt, wo das Modell noch scheitert. Häufige Zusatzzeichen wie Rad frei oder PKW "
     "liegen nahe 1. Das gezielte Nachladen hat Makro-F1 von 0,54 auf 0,64 gehoben, synthetische Zusatzbilder "
     "zusammen mit häufigerem Ziehen seltener Klassen auf 0,70. Abschleppen wird jetzt meist erkannt, vorher hielt "
@@ -319,37 +324,32 @@ for i, (name, _, _) in enumerate(werte):
     pt = ser.points[i]
     pt.format.fill.solid()
     pt.format.fill.fore_color.theme_color = MSO_THEME_COLOR.TEXT_1 if "Pfeil" in name else MSO_THEME_COLOR.ACCENT_1
-t = f.text(s, L + 6900000, 1450000, B - 6900000, 4400000,
-           ["Häufige Zusatzzeichen liegen nahe 1, seltene darunter.",
-            "Nachgeladene Fotos: Makro-F1 0,54 → 0,64; synthetische Zusatzbilder: → 0,70.",
-            "Abschleppen: F1 0 → 0,60.",
-            "Text und Zeitangabe weiter nicht erkannt."], 17)
-f.anim.append((s, [[gf], [(t, 0, 0)], [(t, 1, 2)], [(t, 3, 3)]]))
+t = f.text(s, L + 6900000, 1600000, B - 6900000, 2000000,
+           ["Abschleppen: F1 von 0 auf 0,60", "Text, Zeitangabe: weiter 0"], 18)
+f.anim.append((s, [[gf], [t]]))
 f.quelle(s, "F1 je Zusatzzeichen auf den echten Testfotos. In Klammern: echte Trainingsbilder der Klasse.")
 analyse = s
 
 # ---------------------------------------------------------------- Was geholfen hat
-s = f.neue_folie("Was geholfen hat und was nicht",
+s = f.neue_folie("Daten halfen, Feinjustieren nicht",
     "Nicht jede Idee hat funktioniert. Geholfen haben mehr und bessere Daten: das Nachlabeln der Hauptschilder, das "
     "gezielte Nachladen seltener Klassen, das häufigere Ziehen der Pfeilbilder und synthetische Zusatzbilder: "
     "Gegenüber dem gleichen Lauf ohne sie steigt die Zielgruppe von 91,4 auf 93,4 Prozent. Nicht geholfen hat eine eigene "
     "Schwelle je Klasse, die ich auf der Validierung gesucht habe: Auf dem Test fiel der exakte Zusatz von 86 auf 72 "
     "Prozent. Auch weniger Bilder ohne Zusatzzeichen brachten nichts Messbares.")
-tab = f.tabelle(s, [("Maßnahme", "Ergebnis auf dem Test", "Fazit"),
-                    ("Hauptschilder nachlabeln", "620 statt 490 Bilder mit Hauptschild-Label", "geholfen"),
-                    ("Seltene Klassen gezielt nachladen", "Makro-F1 von 0,54 auf 0,64", "geholfen"),
-                    ("Pfeilbilder 5-mal so oft ziehen", "16 statt 9 von 25 Pfeilen erkannt", "geholfen"),
-                    ("Synthetische Zusatzbilder (20 %)", "Zielgruppe 91,4 → 93,4 %, Makro-F1 0,61 → 0,70",
-                     "geholfen"),
-                    ("Eigene Schwelle je Klasse", "Zusatz exakt von 86 auf 72 %", "geschadet"),
-                    ("Höchstens 300 Bilder ohne Zusatzzeichen", "Kein messbarer Unterschied", "nichts gebracht")],
-                L, 1450000, B, 4060000, [4000000, 4600000, B - 8600000], 16)
-t = f.text(s, L, 5650000, B, 450000, "Mehr passende Daten halfen mehr als jede Feineinstellung.", 18)
-f.anim.append((s, [[tab], [t]]))
+tab = f.tabelle(s, [("Maßnahme", "Wirkung auf dem Test"),
+                    ("Hauptschilder nachlabeln", "620 statt 490 Bilder mit Label"),
+                    ("Seltene Klassen nachladen", "Makro-F1 0,54 auf 0,64"),
+                    ("Pfeilbilder 5-mal so oft", "16 statt 9 von 25 Pfeilen"),
+                    ("Synthetische Zusatzbilder", "Makro-F1 0,64 auf 0,70"),
+                    ("Eigene Schwelle je Klasse", "schlechter: exakt 86 auf 72 %"),
+                    ("Weniger Bilder ohne Zusatz", "kein Unterschied")],
+                L, 1450000, B, 3900000, [4800000, B - 4800000], 18)
+f.anim.append((s, [[tab]]))
 geholfen = s
 
 # ---------------------------------------------------------------- Synthetische Zusatzbilder
-s = f.neue_folie("Synthetische Bilder: ergänzen, nicht ersetzen",
+s = f.neue_folie("Synthetisch ergänzt, ersetzt nicht",
     "Auf Hinweis der Professorin habe ich eigene synthetische Zusatzbilder erzeugt: ein Hauptschild aus Synset, "
     "darunter die amtliche Vorlage des Zusatzzeichens, auf einem echten Straßenhintergrund, mit Perspektive, Licht "
     "und Unschärfe. 18.600 Bilder für 26 Zusatzzeichen. Getestet habe ich drei Varianten mit je drei Seeds, auf acht "
@@ -359,17 +359,35 @@ s = f.neue_folie("Synthetische Bilder: ergänzen, nicht ersetzen",
     "weniger. Zuletzt habe ich zwei Zusatzschilder übereinander erzeugt, weil Doppelschilder die größte Schwäche "
     "sind. Das brachte 27 statt 25 Prozent, innerhalb der Streuung.")
 b = f.bild(s, f"{BILDER}/synthetische_beispiele.png", L, 1350000, w=B)
-tab = f.tabelle(s, SYNTH, L, 3450000, B, 1600000, [3100000, 2400000, 2600000, B - 8100000], 16)
-t = f.text(s, L, 5150000, B, 800000,
-           ["Nur synthetisch: Pfeile, Zahlen und Text kaum erkannt.",
-            "Zwei gestapelte Zusatzschilder: Doppelschilder 27 statt 25 % exakt, innerhalb der Streuung."], 16)
-f.anim.append((s, [[b], [tab], [t]]))
-f.quelle(s, "507 Ausschnitte aus 8 zurückgehaltenen Regionen, 3 Seeds; „nur synthetisch“ mit verbessertem "
-            "Generator. Vorlagen: [9] Wikimedia Commons · Hauptschilder: [4] Synset")
+tab = f.tabelle(s, SYNTH, L, 3550000, B, 1600000, [3100000, 2400000, 2600000, B - 8100000], 18)
+f.anim.append((s, [[b], [tab]]))
+f.quelle(s, "507 Ausschnitte aus 8 zurückgehaltenen Regionen, 3 Seeds. Vorlagen: [9] Wikimedia Commons · "
+            "Hauptschilder: [4] Synset")
 synth = s
 
+# ---------------------------------------------------------------- YOLO-Detektor
+s = f.neue_folie("Der Detektor findet 98 % der Schildmasten",
+    "Bisher muss man den Schildmast von Hand umrahmen. Deshalb habe ich einen Detektor ergänzt: YOLOv8n mit einer "
+    "Klasse Schildmast. Die Trainingsdaten habe ich nicht von Hand gezeichnet, sondern aus vorhandenem Material gebaut: "
+    "meine eigenen Ausschnitte plus die Schilderkennungen von Mapillary, zu Masten zusammengefasst. Das sind 3.128 Fotos "
+    "mit rund 10.000 Masten, 50 Epochen auf einer T4 in Colab. Auf den 650 von Hand geprüften Testmasten findet er "
+    "98 Prozent. Danach erkennt Modell A wie gewohnt. Die Zielgruppe stimmt dann in 87 statt 93 Prozent der Fälle, "
+    "weil die Rahmen weniger genau sitzen als von Hand. Für die Demo reicht das, das Hauptergebnis bleibt mit Hand-Rahmen.")
+b = f.bild(s, f"{BILDER}/yolo_szene.png", L, 1350000, h=4100000)
+bw = int(4100000 * 1400 / 905)
+tab = f.tabelle(s, [("", "Hand", "Detektor"),
+                    ("Mast gefunden", "100 %", "97,7 %"),
+                    ("Zusatz exakt", "85,5 %", "79,4 %"),
+                    ("Zielgruppe", "93,4 %", "87,3 %")],
+                L + bw + 250000, 1350000, B - bw - 250000, 1900000,
+                [1600000, 850000, B - bw - 250000 - 2450000], 16)
+f.anim.append((s, [[b], [tab]]))
+f.quelle(s, "YOLOv8n [10], [11], trainiert auf 3.128 Fotos mit Masten aus eigenen Ausschnitten und Mapillary. "
+            "Test: 650 Masten in 567 Fotos. Foto: [2] Mapillary, CC BY-SA 4.0")
+yolo = s
+
 # ---------------------------------------------------------------- Demonstrator
-s = f.neue_folie("Demonstrator",
+s = f.neue_folie("Live-Demo",
     "Jetzt live. Der Demonstrator ist eine eigene Web-App: ein FastAPI-Backend mit dem Modell und eine Oberfläche im "
     "Browser, alles lokal auf der CPU und ohne Internet. Ich lade ein Foto, umrahme den Schildmast mit der Maus, und das Modell gibt Hauptschild und Zusatzzeichen mit Wahrscheinlichkeit aus. Daraus leitet eine "
     "Tabelle nach StVO ab, für wen die Regel gilt und wer nicht betroffen ist. Grad-CAM zeigt, wohin das Netz "
@@ -377,18 +395,13 @@ s = f.neue_folie("Demonstrator",
     "Statt selbst zu rahmen, kann ein YOLO-Detektor die Schildmasten im ganzen Foto finden; er findet 98 Prozent "
     "der Testmasten. Zum Schluss ein Grenzfall: Bei einer seltenen Zusatzschild-Form rät das Modell nicht, sondern "
     "meldet „unsicher“.")
-b = f.bild(s, f"{BILDER}/demo.png", L, 1450000, w=6500000)
-t = f.text(s, L + 6700000, 1500000, B - 6700000, 4300000,
-           ["Web-App: FastAPI-Backend, eigene Oberfläche, lokal auf der CPU.",
-            "Foto laden, Schildmast umrahmen oder vom YOLO-Detektor [10], [11] finden lassen.",
-            "Ausgabe: Hauptschild, Zusatzzeichen, Regel, Zielgruppe und Grad-CAM [8].",
-            "→ Live-Demo"], 18)
-f.anim.append((s, [[b], [(t, 0, 2)], [(t, 3, 3)]]))
-f.quelle(s, "python scripts/demo/webapp.py · Foto: [2] Mapillary, CC BY-SA 4.0 · [8] R. R. Selvaraju et al., IEEE ICCV 2017")
+b = f.bild(s, f"{BILDER}/webapp.png", L + (B - 7900000) // 2, 1300000, w=7900000)
+f.anim.append((s, [[b]]))
+f.quelle(s, "python scripts/demo/webapp.py · lokal auf der CPU · Grad-CAM [8] · Fotos: [2] Mapillary, CC BY-SA 4.0")
 demo = s
 
 # ---------------------------------------------------------------- Fazit
-s = f.neue_folie("Fazit und Grenzen",
+s = f.neue_folie("Fazit",
     "Zur Forschungsfrage: Ab etwa 100 echten Bildern je Zusatzzeichen leitet das Modell die Zielgruppe in rund 94 "
     "Prozent der Fälle richtig ab, mit 50 Bildern kommt man schon auf 92 Prozent. Das Hauptschild lernt es aus "
     "synthetischen Bildern. Die Grenzen: Seltene Klassen haben nur ein bis neun Testbilder, Modell A ist ein "
@@ -398,22 +411,22 @@ s = f.neue_folie("Fazit und Grenzen",
     "Testmasten im ganzen Foto; mit ihm stimmt die Zielgruppe in 87 statt 93 Prozent der Fälle, weil die Rahmen "
     "weniger genau sitzen. Als Nächstes würde ich mehr echte Bilder seltener Klassen sammeln und den Detektor "
     "genauer machen.")
-w = (B - 300000) // 2
-k1 = f.karte(s, L, 1400000, w, 4400000, "Fazit",
-             ["Ab etwa 100 echten Bildern je Zusatzzeichen stimmt die Zielgruppe in rund 94 % der Fälle.",
-              "Das Hauptschild lernt das Netz aus synthetischen Bildern (98 %).",
-              "Gezielt nachgeladene echte Fotos helfen am meisten.",
-              "Synthetische Zusatzbilder ergänzen echte Fotos, ersetzen sie aber nicht.",
-              "YOLO-Detektor findet 98 % der Masten; Zielgruppe dann 87 % statt 93 %."], 20)
-k2 = f.karte(s, L + w + 300000, 1400000, w, 4400000, "Grenzen",
-             ["Seltene Klassen: ein bis neun Testbilder.",
-              "Modell A: ein Lauf.",
-              "Training mit ungeprüften Mapillary-Labels.",
-              "Mehrere Zusatzschilder untereinander: 1 von 19 exakt.",
-              "Text und Zeitangabe noch nicht erkannt; Test nur in NRW."], 20)
+w = (B - 600000) // 2
+k1 = [f.kopf(s, L, 1450000, w, 450000, "Ergebnis"),
+      f.text(s, L, 2000000, w, 3600000,
+             ["Ab etwa 100 echten Bildern je Zusatzzeichen: Zielgruppe 94 %",
+              "Hauptschild aus synthetischen Bildern: 98 %",
+              "Synthetische Zusatzbilder: Makro-F1 0,64 auf 0,70",
+              "Detektor findet 98 % der Masten"], 20)]
+k2 = [f.kopf(s, L + w + 600000, 1450000, w, 450000, "Grenzen"),
+      f.text(s, L + w + 600000, 2000000, w, 3600000,
+             ["Seltene Klassen: 1 bis 9 Testbilder",
+              "Doppelschilder: 1 von 19 exakt",
+              "Text und Zeitangabe nicht erkannt",
+              "Nur in NRW getestet"], 20)]
 f.anim.append((s, [k1, k2]))
 fazit = s
 
-f.ordnen([titel, problem, frage, verwandt, daten, labels, ansatz, training, ergebnis, beispiele, e1, e4, analyse,
-          geholfen, synth, demo, fazit, quellen, dank], weglassen=[daten_alt])
+f.ordnen([titel, ansatz, labels, ergebnis, analyse, geholfen, synth, yolo, demo, fazit, quellen, dank],
+         weglassen=[daten_alt, problem, frage, verwandt, daten, training, beispiele, e1, e4])
 print("ok", f.speichern(OUT), "Folien ->", OUT)

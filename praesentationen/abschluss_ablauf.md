@@ -8,20 +8,20 @@ Geschätzt aus den Sprechernotizen bei 120 Wörtern pro Minute, plus Zeit für K
 
 | Folien | Inhalt | Minuten | bis |
 |---|---|---|---|
-| 1–3 | Titel, Problem, Forschungsfrage | 2,0 | 2:00 |
-| 4–6 | Verwandte Arbeiten, Daten, Labels | 2,5 | 4:30 |
-| 7–8 | Modell A, Training | 1,5 | 6:00 |
-| 9–11 | Ergebnis, Beispiele, E1 | 2,0 | 8:00 |
-| 12 | E4: Antwort auf die Forschungsfrage | 1,5 | 9:30 |
-| 13–14 | Analyse je Klasse, was geholfen hat | 1,5 | 11:00 |
-| 15 | Synthetische Zusatzbilder | 1,0 | 12:00 |
-| 16 | Demonstrator, **Live-Demo** | 5,0 | 17:00 |
-| 17 | Fazit und Grenzen | 1,0 | 18:00 |
-| 18–19 | Quellen, Dank | 0,5 | 18:30 |
+| 1–2 | Titel; Stand 15.12. (Antwort auf die Forschungsfrage, Modell A) | 2,0 | 2:00 |
+| 3 | Labels von Hand geprüft, seltene Klassen nachgeladen (Prüfwerkzeug) | 1,5 | 3:30 |
+| 4–6 | Endergebnis mit Beispielen, Makro-F1 je Klasse, was geholfen hat | 4,0 | 7:30 |
+| 7 | Synthetische Zusatzbilder | 1,5 | 9:00 |
+| 8 | YOLO-Detektor für ganze Fotos | 1,5 | 10:30 |
+| 9 | **Live-Demo** | 6,5 | 17:00 |
+| 10 | Fazit und Grenzen | 1,5 | 18:30 |
+| 11–12 | Quellen, Dank | 0,5 | 19:00 |
 
-Puffer: 1,5 Minuten. Wird es bei der Generalprobe zu lang, zuerst Folie 10 (Beispiele) streichen, dann Folie 4 (Verwandte Arbeiten) kürzen. Folie 12 nicht kürzen, sie beantwortet die Forschungsfrage.
+Seit der Zwischenpräsentation gekürzt: Problem, Forschungsfrage, Verwandte Arbeiten, Daten, Training, E1 und die E4-Lernkurve wurden am 15.12. gezeigt oder stehen im Bericht; Folie 2 fasst sie zusammen. Folien haben eine Aussage als Titel, ein Bild oder Diagramm und kaum Text; das Gesagte steht in den Sprechernotizen.
 
-## Live-Demo (Folie 16, etwa 5 Minuten)
+Puffer: 1 Minute. Wird es bei der Generalprobe zu lang, zuerst die Demo auf Fotos 1, 6 und Szene 7 beschränken.
+
+## Live-Demo (Folie 9, etwa 6 Minuten)
 
 Vorher starten, nicht erst während des Vortrags:
 
@@ -54,7 +54,7 @@ Volle Straßenszenen aus dem Testsatz mit Fußgängern, Radfahrern und Autos (eb
 
 Geprüft am 21.12.2026 mit `models/yolo_mast.pt`: Der Detektor findet in allen vier Szenen die Hauptmasten (Szene 5: 4 Rahmen, 6: 3, 7: 12, 8: 2). **Für die Demo Szene 7 nehmen:** 12 Schilder gefunden, Geradeaus + LKW (93 %), Vorfahrtstraße, Tempo 30 und Parken richtig. Bei Szene 8 schneidet der Rahmen die unteren Zusatzschilder ab (erkannt wird nur Fußgängerzone + Rad frei). Kleine Fehlrahmen (z. B. „Stop“ 27 %) sind als „unsicher“ markiert. Falls der Knopf versagt: mit der Maus rahmen.
 
-Falls etwas nicht klappt: In der Beispielleiste der App liegen 16 echte Testausschnitte, ein Klick erkennt sofort. Fällt die App ganz aus, Folie 16 zeigt dasselbe Beispiel wie Foto 1 als Bild.
+Falls etwas nicht klappt: In der Beispielleiste der App liegen 16 echte Testausschnitte, ein Klick erkennt sofort. Fällt die App ganz aus, Folie 9 zeigt dasselbe Beispiel wie Foto 1 als Bild.
 
 ## Checkliste Vortragsrechner
 
