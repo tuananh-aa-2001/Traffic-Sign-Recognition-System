@@ -311,6 +311,27 @@ Zuletzt sollte der Generator die Schwäche bei mehreren Zusatzschildern (Abschni
 
 Synthetische Bilder überhaupt heben die Doppelschilder deutlich (17,5 → 25,4 %); das Stapeln bringt darüber hinaus 1,6 Punkte, im Mittel ein Drittel Schild je Seed und damit innerhalb der Streuung. Die übrigen Werte liegen ebenfalls innerhalb der Streuung. Das Endmodell bleibt deshalb ohne gestapelte Bilder. Mehr Realismus im Generator lohnt sich hier nicht mehr; für Doppelschilder fehlen echte Beispiele.
 
+### 5.8 Ausblick-Prototyp: Schildmasten im ganzen Foto finden
+
+
+
+Modell A braucht einen Ausschnitt um den Schildmast; im Demonstrator rahmt ihn bisher der Mensch. Als Prototyp sucht ein Detektor die Masten im ganzen Foto. Gewählt wurde YOLO [10] in der Variante YOLOv8n von Ultralytics [11], vortrainiert auf COCO, mit einer einzigen Klasse „Schildmast“.
+
+**Daten.** Für jeden der 6.439 Ausschnitte ist sein Rahmen im Originalfoto bekannt. Ausgeschnitten wurde aber meist nur ein Mast je Foto: Von den Verkehrszeichen, die Mapillary in 493 Fotos erkannt hatte, lagen nur 26 % in einem eigenen Rahmen. Ein Detektor, der die übrigen Masten als Hintergrund lernt, würde viele Schilder übersehen. Deshalb wurden für alle 3.128 Fotos die Mapillary-Erkennungen nachgeladen (`scripts/daten/mapillary_erkennungen_nachladen.py`). Einzelne Verkehrszeichen von vorn, die übereinander hängen, werden zu einem Mast zusammengefasst und so breit gerandet wie die eigenen Ausschnitte (12 % seitlich, 10 % oben und unten, gemessen an 822 Masten). Rückseiten und Wegweiser zählen nicht. Masten, die nach dem Verkleinern auf 1.280 Pixel Breite niedriger als 12 Pixel sind, sind für Modell A zu klein; sie wurden grau übermalt (2.583 Masten), damit der Detektor sie weder als Ziel noch als Hintergrund lernt. Ergebnis: 10.032 Mastrahmen, davon 5.812 eigene Ausschnitte, im Median 34 Pixel hoch (`scripts/daten/yolo_daten.py`). Die Aufteilung folgt Abschnitt 3.5: 2.201 Fotos Training, 360 Validierung, 567 Test.
+
+**Training.** Bildgröße 1.280 Pixel, weil die Masten klein sind, höchstens 50 Epochen mit Abbruch nach 15 Epochen ohne Verbesserung, auf einer T4 in Colab. Der Lauf ging über alle 50 Epochen (1,65 Stunden); das beste Validierungsergebnis lag in Epoche 37 (mAP50 0,622), danach stagnierte es.
+
+**Ergebnis.** Auf den 567 Testfotos: Präzision 0,735, Recall 0,620, mAP50 0,681 (mAP50–95 0,482). Gezählt werden dabei alle Masten, also auch die automatisch aus Mapillary übernommenen. Ende-zu-Ende, also Detektor und danach Modell A, gemessen an den 650 von Hand geprüften Testmasten (`scripts/auswertung/detektor_ende_zu_ende.py`; übersehene Masten zählen als falsch):
+
+| | Hand-Rahmen | Detektor + Modell A |
+|---|---|---|
+| Mast gefunden (IoU ≥ 0,5) | 100 % | 97,7 % (635 von 650) |
+| Hauptschild richtig | 98,4 % | 96,3 % |
+| alle Zusatzzeichen exakt | 85,5 % | 79,4 % |
+| Zielgruppe richtig | 93,4 % | 87,3 % |
+
+Wie genau der Rahmen sitzen muss, zeigt ein Vorversuch: Werden die Kanten der Hand-Rahmen zufällig um etwa 4 % verschoben, sinkt die Zielgruppe von 93,4 auf 92,1 %. Der Detektor findet also fast alle von Hand gerahmten Masten; der Verlust von gut sechs Prozentpunkten bei den Zusatzzeichen kommt vor allem von ungenauer sitzenden Rahmen, die einen Teil des Zusatzzeichens abschneiden oder ein fremdes Schild mitnehmen. Die 15 übersehenen Masten sind meist dicht stehende Schilder, bei denen der Detektor anders gruppiert als die Hand-Rahmen. Die niedrige Präzision gegen die Hand-Rahmen (0,35) ist kein echter Fehler: Die Stichprobe der „Fehlalarme“ zeigt fast nur echte Verkehrsschilder, die beim Labeln nicht gerahmt wurden. Für die Demo reicht der Detektor deshalb; das Hauptergebnis der Arbeit bleiben die Zahlen mit Hand-Rahmen.
+
 ---
 
 ## 6 Demonstrator
@@ -399,5 +420,9 @@ Rohergebnisse (JSON, Logs, Verlaufskurven, ohne Gewichte) liegen lokal in `multi
 [8] R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh und D. Batra, „Grad-CAM: Visual explanations from deep networks via gradient-based localization,“ in *Proc. IEEE ICCV*, 2017, S. 618–626, doi: 10.1109/ICCV.2017.74.
 
 [9] Wikimedia Commons, amtliche Vorlagen der Zusatzzeichen nach VzKat als SVG (66 Dateien, gemeinfrei; Liste in `configs/zusatz_vorlagen.json`). [Online]. Verfügbar: https://commons.wikimedia.org. Zugriff: 15.12.2026.
+
+[10] J. Redmon, S. Divvala, R. Girshick und A. Farhadi, „You only look once: Unified, real-time object detection,“ in Proc. IEEE CVPR, 2016, S. 779–788, doi: 10.1109/CVPR.2016.91.
+
+[11] G. Jocher, A. Chaurasia und J. Qiu, Ultralytics YOLOv8, Software, Lizenz AGPL-3.0. [Online]. Verfügbar: https://github.com/ultralytics/ultralytics. Zugriff: 21.12.2026.
 
 Bibliografische Angaben geprüft über Crossref am 05.12.2026.

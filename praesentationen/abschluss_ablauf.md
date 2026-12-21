@@ -36,9 +36,22 @@ Fotos in `praesentationen/demo_fotos/` (ganze Straßenfotos aus dem echten Tests
 | 1 | `1_ueberholverbot_lkw.jpg` | Überholverbot + LKW, Bus, Anhänger → gilt nur für LKW über 3,5 t, Bus, PKW mit Anhänger | Ein ganzes Foto, ich wähle nur den Mast. Die Regel kommt aus der StVO-Tabelle, nicht aus dem Netz. |
 | 2 | `2_bei_naesse.jpg` | Schleudergefahr + Bei Nässe (95 %) → Bedingung „nur bei Nässe“ | Diese Klasse hatte anfangs kein einziges echtes Bild; erkannt wird sie erst seit dem gezielten Nachladen. |
 | 3 | `3_parken_schwerbehinderte.jpg` | Parken + Schwerbehinderte → gilt nur für Schwerbehinderte mit Parkausweis | Grad-CAM einblenden: Die Karte zeigt, welche Bildbereiche die stärkste Zusatzzeichen-Vorhersage tragen. |
-| 4 | `4_abschleppen_fehler.jpg` | Halteverbot + Abschleppen, erkannt als „PKW frei“ → falsche Regel | Ehrlicher Fehlerfall: Das Piktogramm zeigt ein Auto, Abschleppen hat zu wenige Bilder. Genau das steht unter Grenzen. |
+| 4 | `4_abschleppen_fehler.jpg` | Eingeschränktes Halteverbot + Abschleppen: der vordere Mast wird jetzt erkannt (69 %), der zweite Mast mit demselben Zusatzzeichen nicht | Früher hielt das Netz Abschleppen für „PKW frei“; die synthetischen Zusatzbilder haben das behoben, aber noch nicht zuverlässig. |
+| 6 | `6_szene_kreuzung_bus.jpg` | Gefahrenstelle + Bus, erkannt als „Straßenbahn“ (74 %) → falsche Regel | Ehrlicher Fehlerfall: Bus- und Straßenbahn-Piktogramm sehen sich ähnlich. Genau das steht unter Grenzen. |
 
-Stand 05.12.2026 mit Modell A `multitask_selten`. Nach einem neuen Modell A die Tabelle prüfen, vor allem Foto 4.
+Stand 21.12.2026 mit Modell A `endmodell_synth`; Fotos 1–3 unverändert richtig (91–95 %).
+
+### Ganze Szenen mit automatischer Suche (nur wenn `models/yolo_mast.pt` vorhanden)
+
+Volle Straßenszenen aus dem Testsatz mit Fußgängern, Radfahrern und Autos (ebenfalls in `demo_fotos/`, nicht im Repo). Statt zu rahmen: „Schilder automatisch finden“, dann auf einen gefundenen Rahmen klicken.
+
+| Nr. | Foto | Erwartung mit Hand-Rahmen |
+|---|---|---|
+| 5 | `5_szene_fussgaenger_bus.jpg` | Fußgänger, Radfahrer, Ampel; Gefahrenstelle + Bus wird als Straßenbahn gelesen (wie Foto 6) |
+| 7 | `7_szene_stadt_lkw.jpg` | Geradeaus + LKW → gilt nur für LKW über 3,5 t (89 %) |
+| 8 | `8_szene_altstadt_rad.jpg` | Fußgängerzone + Rad frei → Fahrrad ausgenommen (83 %) |
+
+Geprüft am 21.12.2026 mit `models/yolo_mast.pt`: Der Detektor findet in allen vier Szenen die Hauptmasten (Szene 5: 4 Rahmen, 6: 3, 7: 12, 8: 2). **Für die Demo Szene 7 nehmen:** 12 Schilder gefunden, Geradeaus + LKW (93 %), Vorfahrtstraße, Tempo 30 und Parken richtig. Bei Szene 8 schneidet der Rahmen die unteren Zusatzschilder ab (erkannt wird nur Fußgängerzone + Rad frei). Kleine Fehlrahmen (z. B. „Stop“ 27 %) sind als „unsicher“ markiert. Falls der Knopf versagt: mit der Maus rahmen.
 
 Falls etwas nicht klappt: In der Beispielleiste der App liegen 16 echte Testausschnitte, ein Klick erkennt sofort. Fällt die App ganz aus, Folie 16 zeigt dasselbe Beispiel wie Foto 1 als Bild.
 
