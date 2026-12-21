@@ -14,13 +14,14 @@ Geschätzt aus den Sprechernotizen bei 120 Wörtern pro Minute, plus Zeit für K
 | 9–11 | Ergebnis, Beispiele, E1 | 2,0 | 8:00 |
 | 12 | E4: Antwort auf die Forschungsfrage | 1,5 | 9:30 |
 | 13–14 | Analyse je Klasse, was geholfen hat | 1,5 | 11:00 |
-| 15 | Demonstrator, **Live-Demo** | 5,0 | 16:00 |
-| 16 | Fazit und Grenzen | 1,0 | 17:00 |
-| 17–18 | Quellen, Dank | 0,5 | 17:30 |
+| 15 | Synthetische Zusatzbilder | 1,0 | 12:00 |
+| 16 | Demonstrator, **Live-Demo** | 5,0 | 17:00 |
+| 17 | Fazit und Grenzen | 1,0 | 18:00 |
+| 18–19 | Quellen, Dank | 0,5 | 18:30 |
 
-Puffer: 2,5 Minuten. Wird es bei der Generalprobe zu lang, zuerst Folie 10 (Beispiele) streichen, dann Folie 4 (Verwandte Arbeiten) kürzen. Folie 12 nicht kürzen, sie beantwortet die Forschungsfrage.
+Puffer: 1,5 Minuten. Wird es bei der Generalprobe zu lang, zuerst Folie 10 (Beispiele) streichen, dann Folie 4 (Verwandte Arbeiten) kürzen. Folie 12 nicht kürzen, sie beantwortet die Forschungsfrage.
 
-## Live-Demo (Folie 15, etwa 5 Minuten)
+## Live-Demo (Folie 16, etwa 5 Minuten)
 
 Vorher starten, nicht erst während des Vortrags:
 
@@ -39,7 +40,7 @@ Fotos in `praesentationen/demo_fotos/` (ganze Straßenfotos aus dem echten Tests
 
 Stand 05.12.2026 mit Modell A `multitask_selten`. Nach einem neuen Modell A die Tabelle prüfen, vor allem Foto 4.
 
-Falls etwas nicht klappt: In der Beispielleiste der App liegen 16 echte Testausschnitte, ein Klick erkennt sofort. Fällt die App ganz aus, Folie 15 zeigt dasselbe Beispiel wie Foto 1 als Bild.
+Falls etwas nicht klappt: In der Beispielleiste der App liegen 16 echte Testausschnitte, ein Klick erkennt sofort. Fällt die App ganz aus, Folie 16 zeigt dasselbe Beispiel wie Foto 1 als Bild.
 
 ## Checkliste Vortragsrechner
 
