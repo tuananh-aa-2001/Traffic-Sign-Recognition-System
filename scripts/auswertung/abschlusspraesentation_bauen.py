@@ -395,19 +395,21 @@ s = f.neue_folie("Texterkennung liest die Schrift mit",
     "eine zweite Stufe: Sieht Modell A ein Zusatzschild, ist aber bei der Art unsicher, liest EasyOCR den Ausschnitt. "
     "Der ganze Text wird dann nach den Mustern der amtlichen Zusatzzeichen zerlegt: „Lieferverkehr frei“ wird zur "
     "Ausnahme, „Mo bis Fr 7 bis 19 Uhr“ zur Bedingung, „800 m“ unter einem Gefahrzeichen zur Entfernung, alles andere "
-    "erscheint wörtlich als Hinweis. Hier ein Testbild: gelesen wird „Anlieger“, das kleine „frei“ darunter nicht, "
-    "deshalb steht es nur als Hinweis da und nicht als Ausnahme. Auf dem Test wird kein richtiges Ergebnis schlechter; "
-    "bei den 38 Schildern mit Schrift sind 16 statt 12 richtig. Der Engpass ist das Lesen selbst: Kleine, ferne Schilder "
+    "erscheint wörtlich als Hinweis. Hier ein Testbild: gelesen wird „Anlleger“, eine Wortkorrektur mit dem Vokabular "
+    "der Zusatzzeichen macht daraus „Anlieger“, und weil die Gruppe praktisch nur als „Anlieger frei“ vorkommt, sind "
+    "Anlieger ausgenommen. Dazu kommt eine Regel: „Länge einer Strecke“ und „Entfernung“ stehen nie zusammen, das "
+    "Netz sagte aber manchmal beide voraus. Auf dem Test wird kein richtiges Ergebnis schlechter; Zusatz exakt steigt "
+    "von 85,8 auf 87,2 Prozent, bei den 38 Schildern mit Schrift sind 21 statt 12 richtig. Der Engpass ist das Lesen selbst: Kleine, ferne Schilder "
     "bleiben unlesbar.")
 bh = 3900000
 b = f.bild(s, f"{BILDER}/ocr_beispiel.png", L, 1400000, h=bh)
-bw = int(bh * 642 / 438)
-tab = f.tabelle(s, [("", "ohne", "mit OCR"),
-                    ("Zusatz exakt", "85,8 %", "86,5 %"),
-                    ("Schilder mit Schrift", "12 / 38", "16 / 38"),
+bw = int(bh * 606 / 518)
+tab = f.tabelle(s, [("", "Modell A", "+ OCR, Regel"),
+                    ("Zusatz exakt", "85,8 %", "87,2 %"),
+                    ("Schilder mit Schrift", "12 / 38", "21 / 38"),
                     ("verschlechtert", "", "0")],
                 L + bw + 300000, 1400000, B - bw - 300000, 1700000,
-                [2000000, 900000, B - bw - 300000 - 2900000], 16)
+                [2300000, 1350000, B - bw - 300000 - 3650000], 16)
 f.anim.append((s, [[b], [tab]]))
 f.quelle(s, "EasyOCR [12], dann Regeln nach den amtlichen Zusatzzeichen; 650 Testausschnitte. "
             "Foto: [2] Mapillary, CC BY-SA 4.0")
@@ -447,7 +449,7 @@ k1 = [f.kopf(s, L, 1450000, w, 450000, "Ergebnis"),
               "Hauptschild aus synthetischen Bildern: 98 %",
               "Synthetische Zusatzbilder: Makro-F1 0,64 auf 0,70",
               "Detektor findet 98 % der Masten",
-              "Texterkennung: 16 statt 12 von 38 Schrift-Schildern"], 20)]
+              "Texterkennung: 21 statt 12 von 38 Schrift-Schildern"], 20)]
 k2 = [f.kopf(s, L + w + 600000, 1450000, w, 450000, "Grenzen"),
       f.text(s, L + w + 600000, 2000000, w, 3600000,
              ["Seltene Klassen: 1 bis 9 Testbilder",

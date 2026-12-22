@@ -32,3 +32,10 @@ def test_grad_cam_hat_eingabegroesse(modell):
     bild = np.random.default_rng(1).integers(0, 255, (90, 50, 3), dtype=np.uint8)
     cam = modell.grad_cam(bild)
     assert cam.shape == (64, 64, 3) and cam.dtype == np.uint8
+
+
+def test_laenge_und_entfernung_schliessen_sich_aus():
+    from src.demo.vorhersage import schliesse_aus
+    assert schliesse_aus([("Entfernung", 0.7), ("Länge einer Strecke", 0.6), ("LKW", 0.9)]) == [("Entfernung", 0.7), ("LKW", 0.9)]
+    assert schliesse_aus([("Länge einer Strecke", 0.8), ("Entfernung", 0.55)]) == [("Länge einer Strecke", 0.8)]
+    assert schliesse_aus([("LKW", 0.9)]) == [("LKW", 0.9)]

@@ -16,6 +16,21 @@ from src.utils.zielgruppen import ist_gefahrzeichen, lesbar, regel
 SCHWELLE = 0.5      # wie in der Auswertung: Zusatzzeichen ab 50 %
 
 
+# Zusatzzeichen, die nie zusammen an einem Mast vorkommen (0 von 23 Labels mit „Länge einer Strecke“ haben auch
+# „Entfernung“): sagt das Netz beide voraus, bleibt nur das wahrscheinlichere.
+AUSSCHLIESSEND = [("Länge einer Strecke", "Entfernung")]
+
+
+def schliesse_aus(zusatz: list) -> list:
+    """zusatz: [(Klasse, p)] absteigend nach p -> ohne das schwächere Zeichen eines ausschließenden Paars."""
+    namen = [n for n, _ in zusatz]
+    weg = set()
+    for a, b in AUSSCHLIESSEND:
+        if a in namen and b in namen:
+            weg.add(b if namen.index(a) < namen.index(b) else a)
+    return [(n, p) for n, p in zusatz if n not in weg]
+
+
 class Demonstrator:
     def __init__(self, checkpoint: str, device: str = "cpu"):
         state = torch.load(checkpoint, map_location=device, weights_only=False)
@@ -48,6 +63,7 @@ class Demonstrator:
         p_zusatz = torch.sigmoid(out["zusatz"][0]).cpu().numpy()
         zusatz = [(self.zusatz_klassen[i], float(p_zusatz[i])) for i in np.argsort(-p_zusatz)
                   if p_zusatz[i] >= SCHWELLE]
+        zusatz = schliesse_aus(zusatz)
         haupt = self.haupt_klassen[int(top.indices[0])]
         r = regel(haupt, [k for k, _ in zusatz], ist_gefahrzeichen(haupt))
         return {"haupt_klasse": haupt,
