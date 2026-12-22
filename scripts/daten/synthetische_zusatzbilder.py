@@ -332,6 +332,9 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--stapel", type=float, default=0.0,
                    help="Anteil der Bilder mit einem zweiten Zusatzschild darunter (0 = aus, wie synthetisch_v2)")
+    p.add_argument("--haupt", nargs="+", default=None,
+                   help="nur diese Synset-Hauptschilder verwenden, z. B. Gefahrenstelle (gezielte Kombinationen, "
+                        "die in echten Fotos fehlen)")
     p.add_argument("--bogen", action="store_true", help="Kontaktbogen mit den ersten 8 Bildern je Klasse")
     a = p.parse_args()
 
@@ -364,6 +367,10 @@ def main():
             haeufigkeit = {n: c for n, c in haeufigkeit.items() if n in schilder.index}
             summe, moeglich = max(1, sum(haeufigkeit.values())), NUR_UNTER.get(klasse, set(schilder.index))
             haeufigkeit = {n: haeufigkeit.get(n, 0) / summe + 1 / len(moeglich) for n in sorted(moeglich)}
+            if a.haupt:                                            # gezielt: nur die angegebenen Hauptschilder
+                haeufigkeit = {n: 1.0 for n in a.haupt if n in schilder.index}
+                if not haeufigkeit:
+                    raise SystemExit(f"keins der Hauptschilder {a.haupt} in Synset ({a.synset_split})")
             for i in range(a.keins if klasse == "keins" else a.je_klasse):
                 haupt, label, bild = erzeugen(rng, klasse, schilder, hintergruende, groessen, haeufigkeit, a.stapel)
                 name = f"{datei}_{i:04d}.jpg"
