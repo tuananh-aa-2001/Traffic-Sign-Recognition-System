@@ -17,6 +17,7 @@ Unbekannter Text geht also nicht verloren. deute() und ergaenze() sind ohne Easy
 erst beim Erzeugen. Ausschnitte unter etwa 90 px Höhe bringen meist nichts Lesbares.
 """
 
+import difflib
 import re
 
 import numpy as np
@@ -55,6 +56,36 @@ _WORT = re.compile(r"[A-Za-zÄÖÜäöüß]{5,}")
 _O_ALS_NULL = re.compile(r"(?<=\d)[Oo]+")      # OCR liest 800 oft als „8OO“
 _STOERZEICHEN = re.compile(r"[\[\]{}()|<>_*~„“\"']")   # Lesefehler am Schildrand
 MAX_KANTE = 1200    # größere Ausschnitte werden vor der Texterkennung verkleinert (Rechenzeit)
+# Wörter, die auf amtlichen Zusatzzeichen vorkommen (VzKat). Gelesene Wörter werden fehlertolerant darauf
+# abgebildet, weil kleine Schilder oft mit einzelnen falschen Buchstaben gelesen werden („Anlleger“).
+GRUPPEN = ["Anlieger", "Anliegerverkehr", "Lieferverkehr", "Anwohner", "Bewohner", "Taxi", "Linienverkehr",
+           "Linienbusse", "Busse", "Radfahrer", "Radverkehr", "Krankenfahrzeuge", "Baustellenfahrzeuge",
+           "Baustellenverkehr", "Landwirtschaft", "Forstwirtschaft", "Elektrofahrzeuge", "Carsharing", "Mofa",
+           "Schulbus", "Anlieferung", "Feuerwehr"]
+VOKABULAR = GRUPPEN + ["Parkschein", "Parkscheibe", "Parkausweis", "werktags", "täglich", "frei", "Nässe",
+                       "Schnee", "Glätte", "Nebel", "Schulkinder", "Kinder", "Schule", "Vorsicht", "Ausfahrt",
+                       "freihalten", "Fahrzeuge", "Kraftfahrzeuge", "Krafträder", "Fußgänger", "Gehweg", "Radweg",
+                       "Feiertags", "Sonntags", "Samstags", "Halteverbot", "Parken", "Gewicht", "Ende", "Zone"]
+_KURZ = {"mil": "mit", "mlt": "mit", "m1t": "mit", "irei": "frei", "fref": "frei", "fret": "frei", "trei": "frei"}
+_VOKABULAR_KLEIN = {w.lower(): w for w in VOKABULAR}
+_WORT_ALLE = re.compile(r"[A-Za-zÄÖÜäöüß]+")
+_GRUPPE_ALLEIN = re.compile(rf"\b({'|'.join(GRUPPEN)})\b(?!\s+frei\b)", re.I)
+
+
+def korrigiere(text: str) -> str:
+    """Gelesene Wörter auf das Vokabular der Zusatzzeichen abbilden: „Anlleger“ -> „Anlieger“, „mil“ -> „mit“.
+    Nur Wörter ab 4 Buchstaben und nur bei großer Ähnlichkeit (≥ 0,8); Ortsnamen bleiben so unverändert."""
+    def ersetze(m):
+        w = m.group(0)
+        if w.lower() in _KURZ:
+            return _KURZ[w.lower()]
+        if len(w) < 4 or w.lower() in _VOKABULAR_KLEIN:
+            return _VOKABULAR_KLEIN.get(w.lower(), w)
+        treffer = difflib.get_close_matches(w.lower(), list(_VOKABULAR_KLEIN), n=1, cutoff=0.8)
+        return _VOKABULAR_KLEIN[treffer[0]] if treffer else w
+    return _WORT_ALLE.sub(ersetze, text)
+
+
 _EINZELBUCHSTABE = re.compile(r"(?<!\S)(?<!\d )[A-Za-zÄÖÜäöüß](?!\S)")   # „P“, aber nicht „800 m“, „7,5 t“
 _ZAHL = re.compile(r"(?<![\d.,])(\d{1,3}\.\d{3}|\d{2,4})(?![\d.,])")      # 800, 1.000
 MIN_ENTFERNUNG_M = 10              # kleinere Metermaße sind Höhen/Breiten (oft vom Hauptschild), keine Entfernung
@@ -118,10 +149,12 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
     Rückgabe: text, klassen, nur_fuer, ausgenommen, bedingungen, hinweise (Listen von Strings)."""
     text = " ".join(_STOERZEICHEN.sub(" ", s).strip() for s, c in stuecke if c >= MIN_SICHER)
     text = re.sub(r"\s+", " ", text).strip()
-    d = {"text": text, "klassen": [], "nur_fuer": [], "ausgenommen": [], "bedingungen": [], "hinweise": []}
+    d = {"text": text, "korrigiert": "", "klassen": [], "nur_fuer": [], "ausgenommen": [], "bedingungen": [],
+         "hinweise": []}
     if not text:
         return d
-    rest = _O_ALS_NULL.sub(lambda m: "0" * len(m.group(0)), text)
+    rest = _O_ALS_NULL.sub(lambda m: "0" * len(m.group(0)), korrigiere(text))
+    d["korrigiert"] = rest if rest != text else ""
 
     def nimm(muster, wo):
         """Treffer an ihrer Fundstelle entfernen, nicht per Textersetzung („Mo“ steckt auch in „Mofa“)."""
@@ -150,8 +183,16 @@ def deute(stuecke: list, hauptschild: str = "") -> dict:
             d["bedingungen"].append(bedingung)
             d["klassen"].append(TEXT)
             rest = muster.sub(" ", rest)
+    # Eine Gruppe wie „Anlieger“ steht auf Zusatzschildern praktisch nur als „Anlieger frei“; das kleine „frei“
+    # darunter wird oft nicht gelesen. Ohne „frei“, „nur“ oder Parkausweis gilt sie deshalb als ausgenommen.
+    if not re.search(r"\bfrei\b|\bnur\b|parkausweis", rest, re.I):
+        rest = _GRUPPE_ALLEIN.sub(lambda m: m.group(1) + " frei", rest)
     for m in list(_FREI.finditer(rest)):
-        d["ausgenommen"].append(_gross(m.group(1)))
+        gruppen = re.findall(rf"\b(?:{'|'.join(GRUPPEN)})\b", m.group(1), re.I)
+        if len(gruppen) > 1:                                # „Anlieger Lieferverkehr frei“ -> zwei Ausnahmen
+            d["ausgenommen"] += [_VOKABULAR_KLEIN[g.lower()] for g in gruppen]
+        else:
+            d["ausgenommen"].append(_gross(m.group(1)))
     rest = _FREI.sub(" ", rest)
     for m in list(_PARKAUSWEIS.finditer(rest)):
         gruppe = _gross(m.group(0))
@@ -234,7 +275,7 @@ def ergaenze(e: dict, stuecke: list, regel_fn) -> dict:
     d = deute(stuecke, e.get("haupt_klasse", ""))
     e = dict(e)
     if not d["klassen"]:
-        e["ocr"] = {"text": d["text"], "klasse": None} if d["text"] else None
+        e["ocr"] = {"text": d["text"], "klasse": None, "korrigiert": d["korrigiert"]} if d["text"] else None
         return e
     p = max(c for _, c in stuecke)
     bisher = dict(e["zusatz"])
@@ -242,7 +283,7 @@ def ergaenze(e: dict, stuecke: list, regel_fn) -> dict:
         d["klassen"] = [STRECKE if k == ENTFERNUNG else k for k in d["klassen"]]
         d["hinweise"] = [h.replace("in ", "auf ", 1) if h.startswith(("in ", "Halt in ")) else h
                          for h in d["hinweise"]]
-    e["ocr"] = {"text": d["text"], "klasse": ", ".join(d["klassen"])}
+    e["ocr"] = {"text": d["text"], "klasse": ", ".join(d["klassen"]), "korrigiert": d["korrigiert"]}
     e["ocr_anzeige"] = {k: _anzeige(k, d) for k in d["klassen"]}   # was auf dem Chip steht statt des Klassennamens
     e["zusatz"] = [(n, q) for n, q in e["zusatz"] if n not in SCHRIFT_KLASSEN and n not in d["klassen"]]
     e["zusatz"] += [(k, max(bisher.get(k, 0.0), p)) for k in d["klassen"]]

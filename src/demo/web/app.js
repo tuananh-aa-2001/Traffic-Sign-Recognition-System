@@ -300,7 +300,8 @@ function zeigeErgebnis(e) {
   $("ocr").hidden = !e.ocr;
   if (e.ocr) {
     $("ocr").replaceChildren(element("b", "", "Gelesen:"),
-      document.createTextNode(`„${e.ocr.text}“` + (e.ocr.klasse ? "" : " (nicht zugeordnet)")));
+      document.createTextNode(`„${e.ocr.text}“` + (e.ocr.korrigiert ? ` → korrigiert „${e.ocr.korrigiert}“` : "")
+        + (e.ocr.klasse ? "" : " (nicht zugeordnet)")));
   }
   $("camblock").hidden = !e.gradcam;
   if (e.gradcam) $("cam").src = e.gradcam;

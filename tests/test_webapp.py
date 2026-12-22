@@ -155,7 +155,7 @@ def test_ergaenze_baut_die_regel_aus_dem_text():
     neu = ergaenze(e, lies("Anlieger frei"), lambda z, g: regel("VerbotDerEinfahrt", z, False, g))
     assert [n for n, _ in neu["zusatz"]] == [TEXT] and neu["zusatz_knapp"] == []
     assert neu["regel"]["ausgenommen"] == ["Anlieger"] and neu["regel"]["unklar"] == []
-    assert neu["ocr"] == {"text": "Anlieger frei", "klasse": TEXT}
+    assert neu["ocr"] == {"text": "Anlieger frei", "klasse": TEXT, "korrigiert": ""}
 
 
 def test_kein_ocr_ohne_zusatzschild():
@@ -224,3 +224,13 @@ def test_deute_faelle_aus_dem_dritten_code_review():
     assert deute(lies("Schneeketten"))["bedingungen"] == []               # kein „bei Schnee“
     assert deute(lies("7,5 t Mo-Fr"), "VerbotFuerKraftfahrzeuge")["nur_fuer"] == []   # Gewicht vom Hauptschild
     assert deute(lies("Anlieger frei 7,5 t"))["nur_fuer"] == ["Fahrzeuge über 7,5 t"]
+
+
+def test_wortkorrektur_und_gruppe_ohne_frei():
+    from src.demo.ocr import korrigiere
+    assert korrigiere("Anlleger") == "Anlieger" and korrigiere("mil Parkschein") == "mit Parkschein"
+    assert korrigiere("Heidelberg Perlenau") == "Heidelberg Perlenau"           # Ortsnamen bleiben
+    d = deute(lies("Anlleger"), "VerbotFuerKraftfahrzeuge")
+    assert d["ausgenommen"] == ["Anlieger"] and d["korrigiert"] == "Anlieger"
+    assert deute(lies("Anlieger", "Lieferverkehr frei"))["ausgenommen"] == ["Anlieger", "Lieferverkehr"]
+    assert deute(lies("Bewohner mit Parkausweis Nr. 12"), "Parken")["ausgenommen"] == []   # kein „Bewohner frei“
