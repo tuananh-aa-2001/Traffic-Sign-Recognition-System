@@ -151,6 +151,8 @@ h4 { margin: 14px 0 6px; font-size: .85rem; color: var(--grau); }
 .label { margin-top: 14px; border-radius: 8px; padding: 9px 12px; font-size: .9rem; display: flex; gap: 10px; align-items: baseline; }
 .label.stimmt { background: var(--gruen-hell); color: var(--gruen); }
 .label.abweichung { background: var(--orange-hell); color: var(--orange); }
+.label.teilweise { background: #fff7db; color: #8a6400; }
+.label .vergleich b { display: block; margin-bottom: 2px; }
 .label .zeichen { font-weight: 700; font-size: 1.05rem; }
 .label .soll { color: var(--text); }
 

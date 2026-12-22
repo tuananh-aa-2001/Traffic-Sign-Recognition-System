@@ -324,15 +324,31 @@ function zeigeVergleich(e) {
     box.replaceChildren(element("span", "", "Testlabel: "), element("span", "soll", label));
     return;
   }
-  const zusatz = e.zusatz.map((z) => z.name).sort().join("|");
+  const erkannt = e.zusatz.map((z) => z.name);
+  const fehlt = soll.zusatz.filter((z) => !erkannt.includes(z));       // im Label, aber nicht erkannt
+  const zuviel = erkannt.filter((z) => !soll.zusatz.includes(z));      // erkannt, aber nicht im Label
+  const treffer = erkannt.filter((z) => soll.zusatz.includes(z));
   const hauptOk = e.haupt[0].name === soll.haupt;
-  const zusatzOk = zusatz === [...soll.zusatz].sort().join("|");
-  const ok = hauptOk && zusatzOk;
-  box.className = `label ${ok ? "stimmt" : "abweichung"}`;
-  const was = ok ? "Stimmt mit dem Testlabel überein"
-    : `Abweichung beim ${!hauptOk && !zusatzOk ? "Haupt- und Zusatzzeichen" : hauptOk ? "Zusatzzeichen" : "Hauptschild"}. Testlabel:`;
-  box.replaceChildren(element("span", "zeichen", ok ? "✓" : "✗"), element("span", "", was),
-    ...(ok ? [] : [element("span", "soll", label)]));
+  const zusatzOk = !fehlt.length && !zuviel.length;
+
+  let zeichen, art, kopf;
+  if (hauptOk && zusatzOk) {
+    [zeichen, art, kopf] = ["✓", "stimmt", "Stimmt mit dem Testlabel überein"];
+  } else if (hauptOk && treffer.length) {
+    [zeichen, art, kopf] = ["◐", "teilweise", "Teilweise richtig"];
+  } else {
+    [zeichen, art, kopf] = ["✗", "abweichung", "Weicht vom Testlabel ab"];
+  }
+  const zeilen = [];
+  if (!hauptOk) zeilen.push(`Hauptschild laut Label: ${soll.haupt}`);
+  if (treffer.length && !zusatzOk) zeilen.push(`richtig erkannt: ${treffer.join(", ")}`);
+  if (fehlt.length) zeilen.push(`übersehen: ${fehlt.join(", ")}`);
+  if (zuviel.length) zeilen.push(`nicht im Label: ${zuviel.join(", ")}`);
+
+  box.className = `label ${art}`;
+  const text = element("div", "vergleich");
+  text.append(element("b", "", kopf), ...zeilen.map((z) => element("div", "soll", z)));
+  box.replaceChildren(element("span", "zeichen", zeichen), text);
 }
 
 // ---------------------------------------------------------------- Beispiele und Modellinfo

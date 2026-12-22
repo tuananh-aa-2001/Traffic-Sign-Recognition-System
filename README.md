@@ -161,6 +161,7 @@ Trainiert A je Stufe neu mit höchstens 0 / 25 / 50 / 100 / 150 / allen echten T
 ```powershell
 .\venv\Scripts\python scripts/demo/webapp.py                   # öffnet http://127.0.0.1:8000
 .\venv\Scripts\python scripts/demo/webapp.py --modell models/multitask_selten/modell.pth --port 8000   # vorheriges Modell
+.\venv\Scripts\python scripts/auswertung/webapp_pruefung.py   # prüft alle Beispielausschnitte gegen die Testlabels -> results/webapp_pruefung/bericht.html
 ```
 
 Web-App mit FastAPI-Backend (`src/demo/webapp.py`) und eigener Oberfläche (`src/demo/web/`), läuft lokal auf der CPU und ohne Internet.
@@ -171,7 +172,7 @@ Web-App mit FastAPI-Backend (`src/demo/webapp.py`) und eigener Oberfläche (`src
 - **„Schilder finden“ (optional):** Liegen YOLO-Gewichte unter `models/yolo_mast.pt` (oder `--detektor PFAD`) und ist `ultralytics` installiert, findet ein Detektor (YOLOv8n, eine Klasse „schildmast“, Colab-Abschnitt 15) die Masten im ganzen Foto (`POST /api/finden`); ein Klick auf einen gelben Rahmen erkennt ihn. Er findet 97,7 % der 650 geprüften Testmasten; mit Modell A dahinter sind 79,4 % der Zusatzzeichen exakt und 87,3 % der Zielgruppen richtig (Hand-Rahmen: 85,5 % und 93,4 %; Bericht 5.8).
 - **Texterkennung (optional):** Ist `easyocr` installiert und Modell A bei der Art eines Zusatzschilds unsicher, liest `src/demo/ocr.py` den Ausschnitt und zerlegt den ganzen Text in Ausnahmen („Lieferverkehr frei“), Bedingungen („Mo–Fr 7–19 h“, „mit Parkschein“) und Hinweise („Halt in 80 m“). So gewonnene Zeichen tragen den Vermerk „gelesen“ statt einer Prozentzahl. Ohne Rahmen (ganzes Foto) läuft keine Texterkennung. Zusatzzeichen exakt auf dem Test 85,8 → 86,5 %; abschalten mit `--ohne-ocr`.
 
-Ohne YOLO-Gewichte, `ultralytics` oder `easyocr` läuft die Web-App ohne die jeweilige Funktion. Logik in `src/demo/vorhersage.py` und `src/demo/ocr.py`, Tests in `tests/test_demo.py` und `tests/test_webapp.py`. Die ältere Gradio-Fassung `scripts/demo/app.py` läuft weiterhin.
+Ohne YOLO-Gewichte, `ultralytics` oder `easyocr` läuft die Web-App ohne die jeweilige Funktion. Logik in `src/demo/vorhersage.py` und `src/demo/ocr.py`, Tests in `tests/test_demo.py`, `tests/test_webapp.py` und mit dem echten Modell `tests/test_webapp_echt.py`. Die ältere Gradio-Fassung `scripts/demo/app.py` läuft weiterhin.
 
 ---
 
