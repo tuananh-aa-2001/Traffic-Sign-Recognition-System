@@ -311,6 +311,18 @@ Zuletzt sollte der Generator die Schwäche bei mehreren Zusatzschildern (Abschni
 
 Synthetische Bilder überhaupt heben die Doppelschilder deutlich (17,5 → 25,4 %); das Stapeln bringt darüber hinaus 1,6 Punkte, im Mittel ein Drittel Schild je Seed und damit innerhalb der Streuung. Die übrigen Werte liegen ebenfalls innerhalb der Streuung. Das Endmodell bleibt deshalb ohne gestapelte Bilder. Mehr Realismus im Generator lohnt sich hier nicht mehr; für Doppelschilder fehlen echte Beispiele.
 
+**Gezielte synthetische Bilder gegen eine Kontext-Verzerrung.** Die automatische Prüfung der Web-App (Abschnitt 6) zeigte als häufigsten Fehler, dass ein Bus-Zusatzzeichen unter dem Gefahrzeichen „Gefahrenstelle“ als Straßenbahn gelesen wird (10 Testbilder). Die Ursache liegt im Kontext der Trainingsdaten: Die 132 echten Bus-Ausschnitte hängen fast alle unter Parkschildern, keiner unter einer Gefahrenstelle; von den 32 Straßenbahn-Ausschnitten hängen dagegen 27 unter einer Gefahrenstelle. Das Netz hat also gelernt, dass ein Fahrzeug-Piktogramm unter diesem Hauptschild eine Straßenbahn ist. Neue echte Fotos helfen hier kaum, weil Mapillary nur nach dem Zusatzzeichen, nicht nach dem Hauptschild darüber filtern lässt. Deshalb habe ich gezielt je 300 synthetische Bilder „Gefahrenstelle + Bus“ und „Gefahrenstelle + Straßenbahn“ erzeugt (`synthetische_zusatzbilder.py --haupt Gefahrenstelle`) und das Endmodell sonst unverändert neu trainiert (Notebook Abschnitt 16).
+
+| echter Test | Endmodell | + Bus/Straßenbahn unter Gefahrenstelle |
+|---|---|---|
+| Bus als Straßenbahn gelesen (Web-App-Prüfung) | 10 | 1 |
+| F1 Bus / Straßenbahn | 0,67 / 0,24 | 0,78 / 0,57 |
+| alle Zusatzzeichen exakt | 85,8 % | 86,5 % |
+| Zielgruppe richtig | 93,4 % | 92,5 % |
+| Makro-F1 | 0,70 | 0,68 |
+
+Der gezielte Fehler verschwindet fast ganz, das Gesamtergebnis ändert sich aber nicht messbar: In der Web-App-Prüfung werden 13 Beispiele richtig und 16 andere falsch (etwa „Bus“ zusätzlich als „Bus frei“ oder übersehenes „Abschleppen“); die Unterschiede liegen in der Streuung zwischen einzelnen Läufen. Das Endmodell bleibt deshalb `endmodell_synth`. Der Versuch zeigt aber zweierlei: Die automatische Fehlerprüfung findet Kontext-Verzerrungen, die in den Gesamtzahlen untergehen, und synthetische Bilder können eine fehlende Kombination gezielt nachliefern, ohne echte Fotos zu ersetzen.
+
 ### 5.8 Ausblick-Prototyp: Schildmasten im ganzen Foto finden
 
 
@@ -401,7 +413,7 @@ Nächste Schritte:
 | Tests | `python -m pytest tests` |
 | Demonstrator | `python scripts/demo/webapp.py` |
 
-Rohergebnisse (JSON, Logs, Verlaufskurven, ohne Gewichte) liegen lokal in `multitask_ergebnisse/`: `endmodell_synth` (Endmodell), `multitask_selten` (vorheriges Modell), `e1`, `e4_pfeile`, `e4_pfeile_seed1`, `e4_pfeile_seed2`.
+Rohergebnisse (JSON, Logs, Verlaufskurven, ohne Gewichte) liegen lokal in `multitask_ergebnisse/`: `endmodell_synth` (Endmodell), `endmodell_synth_bus` (Versuch Bus unter Gefahrenstelle, Abschnitt 5.7), `multitask_selten` (vorheriges Modell), `e1`, `e4_pfeile`, `e4_pfeile_seed1`, `e4_pfeile_seed2`.
 
 ---
 
